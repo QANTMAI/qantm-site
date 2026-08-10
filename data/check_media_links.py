@@ -127,9 +127,50 @@ def _liveness(url: str):
         except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as ex:
             if attempt == 0:
                 continue  # one longer retry for a slow/tarpitting host
+            # A certificate-VERIFICATION failure is not a dead link. Some hosts
+            # serve an incomplete chain (leaf without the intermediate); browsers
+            # and curl recover by fetching the missing cert via the AIA extension,
+            # but Python's urllib does not, so the page loads fine for every real
+            # visitor while this checker sees an exception. Re-probe without
+            # verification purely to CLASSIFY: if the host answers, the link works
+            # and only its TLS chain is untidy, which is not link rot and must not
+            # fail the build.
+            if _is_cert_verify_error(ex):
+                st = _status_unverified(url)
+                if st is None:
+                    return f"no response — {ex}"
+                return f"HTTP {st}" if st in DEAD_STATUSES else None
             return None if _tls_reachable(url) else f"no response — {ex}"
         return f"HTTP {st}" if st in DEAD_STATUSES else None
     return None
+
+
+def _is_cert_verify_error(exc) -> bool:
+    """True when the failure is TLS certificate verification, not unreachability."""
+    reason = getattr(exc, "reason", exc)
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return True
+    return "CERTIFICATE_VERIFY_FAILED" in str(exc)
+
+
+def _status_unverified(url: str):
+    """HTTP status with certificate verification disabled, or None if unreachable.
+
+    Used ONLY to tell "untrusted certificate chain" apart from "host is gone",
+    after strict verification has already failed. Nothing is fetched or trusted
+    from the response beyond its status code.
+    """
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    req = urllib.request.Request(url, method="GET", headers=_HEADERS)
+    try:
+        with urllib.request.urlopen(req, timeout=25, context=ctx) as r:
+            return r.status
+    except urllib.error.HTTPError as ex:
+        return ex.code
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _check_live(groups, errors):
