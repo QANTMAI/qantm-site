@@ -1,24 +1,31 @@
 # Qantm AI
 
-> AI strategy, governance, and implementation consulting for businesses — led by Dr. Seth Dobrin (CEO & AI Strategist, 15+ years in AI and business transformation) and Tabitha Rudd (COO). Based in Austin, TX. Ethical AI governance is central to every engagement.
+> Qantm AI is an AI advisory firm for companies and governments, founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Tabitha Rudd is COO.
 
-Qantm AI helps organizations adopt AI responsibly: readiness assessment, strategy development, executive education, GenAI capability tuning, and ML implementation, under the AI iQ™ family of offerings.
+Services, under the AI iQ™ name: readiness assessment, strategy development, governance and ethics alignment, executive education, GenAI capability tuning, and GenAI/ML implementation.
 
-## Site
+Dr. Dobrin is also CEO and co-founder of hevelius, formerly ARYA Labs, a separate company. hevelius develops the safety kernel and the physics-based world models described on this site. Qantm AI is the advisory firm.
 
-- [Home](https://qantm.ai/): The AI iQ™ offerings — Governance & Ethics Alignment, Readiness Assessment, Strategy Development, Executive Education, GenAI Capability Tuning, GenAI/ML Implementation.
-- [Services](https://qantm.ai/services): AI Strategy Consulting (readiness assessment, technology stack evaluation, implementation roadmap, ROI analysis), Implementation Support (vendor selection, integration planning, technical architecture, change management), AI Training & Education (executive workshops, technical training).
-- [Case Studies](https://qantm.ai/case-studies): A curated, source-verified briefing of real enterprise and government AI deployments and the outcomes they report — drawn from primary sources (Google Cloud, Microsoft, AWS, Anthropic, Snowflake, Databricks customer stories; US, UK, EU, Singapore, Estonia, Canada, Australia government), each card linked to its original source.
-- [About](https://qantm.ai/about): Mission — democratizing AI for businesses of all sizes; team and values (innovation, excellence, partnership, responsibility).
-- [Media & Publications](https://qantm.ai/media): Dr. Seth Dobrin’s books, podcasts, keynotes, TV appearances, peer-reviewed publications, and speaking engagements — 140 sourced items.
-- [Contact](https://qantm.ai/contact): info@qantm.ai · 5900 Balcones Dr Ste 100, Austin, TX 78731 · Mon–Fri 9:00 AM–5:00 PM CST.
+## Pages
 
-## Projects
+- [Qantm AI](https://qantm.ai/): Qantm AI advises companies and governments on AI strategy, governance, and implementation. Led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer.
+- [AI Advisory Services](https://qantm.ai/services): AI readiness assessment, strategy, governance, executive education, and implementation for companies and governments. See which one to start with.
+- [World Models for Business: Where They Fit](https://qantm.ai/world-models): See what a world model could do for your business. Try a live example, check if your problem fits, and get 6 questions to ask any vendor.
+- [AI Safety Kernel: A Guide for Leaders](https://qantm.ai/safety-kernel): An AI safety kernel must approve each action an AI agent takes. Check your own AI against 4 rules and see what it takes to put one in.
+- [AI Case Studies: Companies and Governments](https://qantm.ai/case-studies): 36 public AI deployments by companies and governments, with the results they report. Every case study links to its primary source.
+- [Dr. Seth Dobrin: Books, Talks, and Media](https://qantm.ai/media): Books, talks, podcasts, TV interviews, articles, and research by Dr. Seth Dobrin, founder of Qantm AI, with a link to each one.
+- [About Qantm AI](https://qantm.ai/about): Qantm AI is an AI advisory firm founded in 2022 by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Meet the team and see how we work.
+- [Contact Qantm AI](https://qantm.ai/contact): Book a 30-minute AI readiness call with Qantm AI, or email info@qantm.ai. Monday to Friday, 9:00 AM to 5:00 PM Central.
 
-- [0penRX](https://0penrx.org): Qantm AI's free prescription price-transparency site — real cash-pay drug prices, live FDA/CMS data, no account, no tracking.
+## Contact
+
+info@qantm.ai. 5900 Balcones Dr Ste 100, Austin, TX 78731. Monday to Friday, 9:00 AM to 5:00 PM Central.
 
 ## Elsewhere
 
+- [0penRX](https://0penrx.org): Qantm AI’s free prescription price site
+- [Dr. Seth Dobrin](https://drsethdobrin.com/)
+- [hevelius](https://heveliuslabs.com/)
 - [LinkedIn](https://www.linkedin.com/company/qantm-ai/)
-- [Substack — Silicon Sands Studio](https://siliconsandstudio.substack.com/)
+- [Silicon Sands News](https://siliconsandstudio.substack.com/)
 - [GitHub](https://github.com/QANTMAI)

@@ -768,6 +768,21 @@
   "name": "Academic Publications — AI, Healthcare & Digital Health",
   "items": [
    {
+    "title": "The Unfireable Safety Kernel: Execution-Time AI Alignment for AI Agents and Other Escapable AI Systems — arXiv preprint",
+    "detail": "2026",
+    "url": "https://arxiv.org/abs/2606.26057"
+   },
+   {
+    "title": "Identifiability Without Gaussianity: Symbolic World Models and Near-Infinite Temporal Consistency — arXiv preprint",
+    "detail": "2026",
+    "url": "https://arxiv.org/abs/2606.12471"
+   },
+   {
+    "title": "ARYA: A Physics-Constrained Composable & Deterministic World Model Architecture — arXiv preprint",
+    "detail": "2026",
+    "url": "https://arxiv.org/abs/2603.21340"
+   },
+   {
     "title": "AI Governance in Healthcare: Best Practices, Solutions, Unresolved Issues — Telehealth and Medicine Today (2 cites)",
     "detail": "2024",
     "url": "https://telehealthandmedicinetoday.com/index.php/journal/article/view/521"

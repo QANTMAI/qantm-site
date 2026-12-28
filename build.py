@@ -1,603 +1,569 @@
 #!/usr/bin/env python3
-"""Generate the Qantm AI static site: 5 pages + 404, shared head/nav/footer.
+"""Generate the qantm.ai static site: 8 pages + 404 + sitemap.xml + llms.txt.
 
-Content is transcribed from the live qantm.ai rendered pages (2026-07-08) —
-nothing invented. URLs match the live SPA exactly (/services, /about,
-/case-studies, /contact as extensionless .html files GitHub Pages serves at
-the bare path). Run:  python3 build.py
+Edit content here, never in the HTML. Run:  python3 build.py
+Design: assets/site.css (tokens at the top, shared with drsethdobrin.com).
+Graphics: src/*.js, bundled into assets/site.js (command in README.md).
 """
 
 import hashlib
+import html as _html
 import json
+import re
+import subprocess
+import sys
+from collections import Counter
 
 SITE = "https://qantm.ai"
+UPDATED = "2026-12-28"  # bump on any real content change; a constant so the CI drift check stays stable
 
-# Content-hash the stylesheet so browsers fetch the new CSS immediately after a
-# deploy instead of serving a stale cached copy.
-ASSET_V = hashlib.md5(open("assets/styles.css", "rb").read()).hexdigest()[:8]
-
-ORG_JSONLD = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    "name": "Qantm AI",
-    "alternateName": "QANTM AI",
-    "url": SITE,
-    "logo": f"{SITE}/favicon.png",
-    "description": "AI strategy, governance, and implementation consulting — AI iQ™ readiness assessments, governance & ethics alignment, executive education, and GenAI/ML implementation.",
-    "email": "info@qantm.ai",
-    "contactPoint": {"@type": "ContactPoint", "email": "info@qantm.ai", "contactType": "sales", "availableLanguage": "English"},
-    "founder": {"@type": "Person", "name": "Seth Dobrin", "honorificPrefix": "Dr.", "jobTitle": "Founder & CEO", "description": "Founder & CEO of Qantm AI; author of AI iQ for a Human-Focused Future (Routledge, 2024).", "sameAs": ["https://www.linkedin.com/company/qantm-ai/"]},
-    "employee": [
-        {"@type": "Person", "name": "Seth Dobrin", "honorificPrefix": "Dr.", "jobTitle": "CEO & AI Strategist"},
-        {"@type": "Person", "name": "Tabitha Rudd", "jobTitle": "COO"},
-    ],
-    "brand": {"@type": "Brand", "name": "0penRX", "url": "https://0penrx.org"},
-    "knowsAbout": ["AI Governance", "AI Strategy", "Machine Learning", "AI Implementation", "AI Ethics", "AI Risk Assessment"],
-    "serviceArea": {"@type": "Place", "name": "Worldwide"},
-    "sameAs": [
-        "https://www.linkedin.com/company/qantm-ai/",
-        "https://bsky.app/profile/qantmai.bsky.social",
-        "https://siliconsandstudio.substack.com/",
-        "https://github.com/QANTMAI",
-    ],
-}
-
-BOOK_JSONLD = {
-    "@context": "https://schema.org",
-    "@type": "Book",
-    "name": "AI iQ for a Human-Focused Future",
-    "author": {"@type": "Person", "name": "Seth Dobrin", "honorificPrefix": "Dr."},
-    "publisher": {"@type": "Organization", "name": "Routledge / CRC Press"},
-    "datePublished": "2024",
-    "isbn": "9781032603896",
-    "url": "https://www.routledge.com/AI-IQ-for-a-Human-focused-Future-Strategy-Talent-and-Culture/Dobrin/p/book/9781032603896",
-}
-
-EMAIL = "mailto:info@qantm.ai"
-
-NAV = [("Home", "/"), ("Services", "/services"), ("Case Studies", "/case-studies"), ("Media", "/media"), ("About", "/about"), ("Contact", "/contact")]
+EMAIL = "info@qantm.ai"
+BOOK_CALL = "https://calendar.app.google/fyVQVA7XUn4NtttM9"
+HEV = "https://heveliuslabs.com/"
+SETH = "https://drsethdobrin.com/"
+P_KERNEL = "https://arxiv.org/abs/2606.26057"
+P_DRIFT = "https://arxiv.org/abs/2606.12471"
+P_ARYA = "https://arxiv.org/abs/2603.21340"
+KERNEL_CODE = "https://github.com/ARYA-Labs-Public/unfireable-safety-kernel"
 
 
-def jsonld(extra=None):
-    graph = [ORG_JSONLD, BOOK_JSONLD] + (extra or [])
-    body = json.dumps(graph if len(graph) > 1 else graph[0], ensure_ascii=False, separators=(",", ":"))
+def _v(path):
+    return hashlib.md5(open(path, "rb").read()).hexdigest()[:8]
+
+
+CSS_V, JS_V = _v("assets/site.css"), _v("assets/site.js")
+
+# (label, path, phone menu shows it)
+NAV = [("Home", "/", True), ("Services", "/services", False), ("World models", "/world-models", True),
+       ("Safety kernel", "/safety-kernel", True), ("Case studies", "/case-studies", False),
+       ("Media", "/media", False), ("About", "/about", False), ("Contact", "/contact", True)]
+
+PERSON = {"@type": "Person", "@id": f"{SITE}/#seth-dobrin", "name": "Seth Dobrin", "honorificPrefix": "Dr.",
+          "jobTitle": "Founder and CEO", "url": SETH,
+          "description": "Founder and CEO of Qantm AI, CEO and co-founder of hevelius, and IBM's first Global Chief AI Officer.",
+          "sameAs": [SETH, "https://www.linkedin.com/in/sdobrin"]}
+ORG = {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Qantm AI", "alternateName": "QANTM AI",
+       "legalName": "Qantm AI, LLC", "url": SITE + "/", "logo": f"{SITE}/favicon.png",
+       "description": "AI advisory firm for companies and governments: readiness, strategy, governance, executive education, and implementation.",
+       "email": EMAIL,
+       "contactPoint": {"@type": "ContactPoint", "email": EMAIL, "contactType": "sales", "availableLanguage": "English"},
+       "founder": {"@id": f"{SITE}/#seth-dobrin"},
+       "employee": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "name": "Tabitha Rudd", "jobTitle": "COO"}],
+       "brand": {"@type": "Brand", "name": "0penRX", "url": "https://0penrx.org"},
+       "knowsAbout": ["AI strategy", "AI governance", "AI readiness", "AI safety", "World models", "AI implementation"],
+       "areaServed": "Worldwide",
+       "sameAs": ["https://www.linkedin.com/company/qantm-ai/", "https://bsky.app/profile/qantmai.bsky.social",
+                  "https://siliconsandstudio.substack.com/", "https://github.com/QANTMAI"]}
+
+
+def paper(url, title, date):
+    return {"@type": "ScholarlyArticle", "headline": title, "url": url, "datePublished": date,
+            "author": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "name": "Łukasz Chmiel"}]}
+
+
+LD_KERNEL = paper(P_KERNEL, "The Unfireable Safety Kernel: Execution-Time AI Alignment for AI Agents and Other Escapable AI Systems", "2026-06-24")
+LD_DRIFT = paper(P_DRIFT, "Identifiability Without Gaussianity: Symbolic World Models and Near-Infinite Temporal Consistency", "2026-06-09")
+LD_ARYA = paper(P_ARYA, "ARYA: A Physics-Constrained Composable & Deterministic World Model Architecture", "2026-03-22")
+
+
+def esc(s):
+    return _html.escape(str(s))
+
+
+def plain(s):
+    """House style has no em dashes. Never used on verbatim quotes."""
+    return re.sub(r"\s*—\s*", ", ", str(s))
+
+
+def jsonld(path, title, desc, kind, extra):
+    url = SITE + path
+    graph = [ORG, PERSON, {"@type": "WebSite", "@id": f"{SITE}/#website", "name": "Qantm AI", "url": SITE + "/",
+                           "publisher": {"@id": f"{SITE}/#organization"}},
+             {"@type": kind, "@id": url + "#page", "url": url, "name": title, "description": desc, "inLanguage": "en-US",
+              "dateModified": UPDATED, "isPartOf": {"@id": f"{SITE}/#website"}, **extra}]
+    if path != "/":
+        graph.append({"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "Qantm AI", "item": SITE + "/"},
+            {"@type": "ListItem", "position": 2, "name": title.split(" | ")[0], "item": url}]})
+    body = json.dumps({"@context": "https://schema.org", "@graph": graph}, ensure_ascii=False, separators=(",", ":"))
     return body.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
 
 
-def page(path, title, desc, h1, body, extra_ld=None, noindex=False):
-    canonical = f"{SITE}{path if path != '/' else '/'}"
-    CUR = ' aria-current="page"'
-    nav_parts = []
-    for label, href in NAV:
-        rel = "./" if href == "/" else "." + href
-        cur = CUR if href == path else ""
-        cls = ' class="contact-btn"' if href == "/contact" else ""
-        nav_parts.append(f'<a href="{rel}"{cls}{cur}>{label}</a>')
-    nav = "".join(nav_parts)
-    robots = '<meta name="robots" content="noindex, nofollow">' if noindex else '<meta name="robots" content="index, follow, max-snippet:-1">'  # noqa: E501
+def page(path, title, desc, main, kind="WebPage", extra=None, noindex=False):
+    # 404.html is served at any depth, so its paths start at the root
+    b = "/" if noindex else "./"
+
+    def href(p):
+        return b if p == "/" else b + p[1:]
+
+    menu = "".join('<a href="{}"{}{}>{}</a>'.format(
+        href(p), "" if phone else ' class="wide"', ' aria-current="page"' if p == path else "", label)
+        for label, p, phone in NAV)
+    foot = "".join(f'<li><a href="{href(p)}">{label}</a></li>' for label, p, _ in NAV)
+    url = SITE + path
+    head = ('<meta name="robots" content="noindex">' if noindex else
+            f'<link rel="canonical" href="{url}">\n<meta name="robots" content="max-image-preview:large, max-snippet:-1">')
+    main = main.replace('href="./"', f'href="{b}"')
     return f"""<!DOCTYPE html>
-<html lang="en">
+<html lang="en-US">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>{title}</title>
-<meta name="description" content="{desc}">
-{robots}
-<link rel="canonical" href="{canonical}">
-<meta property="og:title" content="{title}">
-<meta property="og:description" content="{desc}">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{esc(title)}</title>
+<meta name="description" content="{esc(desc)}">
+{head}
 <meta property="og:type" content="website">
-<meta property="og:url" content="{canonical}">
-<meta property="og:image" content="{SITE}/assets/img/og-card.png">
+<meta property="og:site_name" content="Qantm AI">
+<meta property="og:title" content="{esc(title)}">
+<meta property="og:description" content="{esc(desc)}">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{SITE}/assets/img/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Qantm AI — Next Level AI Solutions">
+<meta property="og:image:alt" content="Qantm AI. Turn AI ambition into governed, in-production results.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="{SITE}/assets/img/og-card.png">
-<link rel="icon" type="image/x-icon" href="./favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png">
-<link rel="apple-touch-icon" href="./favicon.png">
-<link rel="stylesheet" href="./assets/styles.css?v={ASSET_V}">
-<script type="application/ld+json">{jsonld(extra_ld)}</script>
+<script type="application/ld+json">{jsonld(path, title, desc, kind, extra or {})}</script>
+<meta name="theme-color" content="#02050b">
+<link rel="icon" type="image/x-icon" href="{b}favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="{b}favicon-32x32.png">
+<link rel="apple-touch-icon" href="{b}favicon.png">
+<link rel="preload" href="{b}assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{b}assets/site.css?v={CSS_V}">
 </head>
-<body>
-<header>
-  <div class="hdr">
-    <a class="logo" href="./"><img src="./assets/img/logo.png" alt="Qantm AI — Next Level AI Solutions" width="112" height="50"></a>
-    <button class="nav-toggle" aria-expanded="false" aria-controls="mainnav" aria-label="Open menu"><span></span><span></span><span></span></button>
-    <nav class="main" id="mainnav" aria-label="Main">{nav}</nav>
-  </div>
-</header>
-<main class="wrap">
-<h1{' class="sr"' if not h1[1] else ''}>{h1[0]}</h1>
-{body}
+<body class="{'home' if path == '/' else 'page'}" id="top">
+<a class="skip" href="#main">Skip to the text</a>
+<a class="logo" href="{b}"><img src="{b}assets/img/logo-clear.png" alt="Qantm AI, home" width="443" height="122"></a>
+<nav aria-label="Main"><a class="me" href="{b}">Qantm AI</a>{menu}</nav>
+<canvas id="field" aria-hidden="true"></canvas>
+<main id="main">
+{main}
 </main>
-<footer>
-  <div class="wrap">
-    <div class="cols">
-      <nav aria-label="Footer">
-        <a href="./">Home</a><a href="./services">Services</a><a href="./case-studies">Case Studies</a><a href="./media">Media</a><a href="./about">About</a><a href="./contact">Contact</a>
-      </nav>
-      <nav aria-label="Elsewhere">
-        <a href="https://www.linkedin.com/company/qantm-ai/" rel="noopener">LinkedIn</a>
-        <a href="https://siliconsandstudio.substack.com/" rel="noopener">Substack</a>
-        <a href="https://github.com/QANTMAI" rel="noopener">GitHub</a>
-        <a href="https://0penrx.org" rel="noopener">0penRX</a>
-      </nav>
-    </div>
-    <p class="copy">&copy; 2026 Qantm AI, LLC. All rights reserved.</p>
-  </div>
-</footer>
-<script>(function(){{var b=document.querySelector('.nav-toggle'),n=document.getElementById('mainnav');if(b&&n){{b.addEventListener('click',function(){{var o=n.classList.toggle('open');b.setAttribute('aria-expanded',o?'true':'false');b.setAttribute('aria-label',o?'Close menu':'Open menu');}});}}}})();</script>
-</body>
-</html>
+<footer><div class="wrap"><div class="foot"><ul>{foot}</ul><ul><li><a href="https://www.linkedin.com/company/qantm-ai/">LinkedIn</a></li><li><a href="https://siliconsandstudio.substack.com/">Silicon Sands News</a></li><li><a href="https://github.com/QANTMAI">GitHub</a></li><li><a href="https://0penrx.org"><span class="zero">0</span>penRX</a></li></ul><p class="small"><a href="mailto:{EMAIL}">{EMAIL}</a><span>&copy; 2026 Qantm AI, LLC. All rights reserved.</span></p></div></div></footer>
+<script src="{b}assets/site.js?v={JS_V}" defer></script>
+</body></html>
 """
 
 
-# lucide icons (MIT) — path data captured verbatim from the live qantm.ai cards.
-ICONS = {
-    "shield": '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
-    "target": '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-    "cog": '<path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M12 2v2"/><path d="M12 22v-2"/><path d="m17 20.66-1-1.73"/><path d="M11 10.27 7 3.34"/><path d="m20.66 17-1.73-1"/><path d="m3.34 7 1.73 1"/><path d="M14 12h8"/><path d="M2 12h2"/><path d="m20.66 7-1.73 1"/><path d="m3.34 17 1.73-1"/><path d="m17 3.34-1 1.73"/><path d="m11 13.73-4 6.93"/>',
-    "users": '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
-    "brain": '<path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z"/><path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z"/><path d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4"/><path d="M17.599 6.5a3 3 0 0 0 .399-1.375"/><path d="M6.003 5.125A3 3 0 0 0 6.401 6.5"/><path d="M3.477 10.896a4 4 0 0 1 .585-.396"/><path d="M19.938 10.5a4 4 0 0 1 .585.396"/><path d="M6 18a4 4 0 0 1-1.967-.516"/><path d="M19.967 17.484A4 4 0 0 1 18 18"/>',
-    "sparkles": '<path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4"/><path d="M22 5h-4"/><path d="M4 17v2"/><path d="M5 18H3"/>',
-    "code": '<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
-    "lightbulb": '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
-    "chart": '<line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/>',
-    "book-open": '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
-    "mic": '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
-    "video": '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
-    "tv": '<path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/>',
-    "newspaper": '<path d="M15 18h-5"/><path d="M18 14h-8"/><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9a2 2 0 0 1 2-2h2"/><rect width="8" height="4" x="10" y="6" rx="1"/>',
-    "presentation": '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
-    "square-pen": '<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/>',
-    "graduation-cap": '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
-    "arrow-up-right": '<path d="M7 7h10v10"/><path d="M7 17 17 7"/>',
-    "landmark": '<path d="M10 18v-7"/><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
-    "radio-tower": '<path d="M4.9 16.1C1 12.2 1 5.8 4.9 1.9"/><path d="M7.8 4.7a6.14 6.14 0 0 0-.8 7.5"/><circle cx="12" cy="9" r="2"/><path d="M16.2 4.8c2 2 2.26 5.11.8 7.47"/><path d="M19.1 1.9a9.96 9.96 0 0 1 0 14.1"/><path d="M9.5 18h5"/><path d="m8 22 4-11 4 11"/>',
-    "flask-conical": '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2"/><path d="M6.453 15h11.094"/><path d="M8.5 2h7"/>',
-    "banknote": '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
-    "globe": '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
-}
+# ---------- Building blocks ----------
+def step(n, h, body, tag="h1"):
+    return f'<div class="step" data-n="{n}"><div class="wrap"><div><{tag}>{h}</{tag}>\n{body}</div></div></div>'
 
 
-def _icon(name):
-    return ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
-            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{ICONS[name]}</svg>')
+def sec(h, body, left="", sid=""):
+    i = f' id="{sid}"' if sid else ""
+    return f'<section class="sec"{i}><div class="wrap"><div><h2>{h}</h2>{left}</div>\n<div class="text">{body}</div></div></section>'
 
 
-def _tile(color, icon, title, body):
-    ic = _icon(icon) if icon else ""
-    return f'<div class="tile tile--{color}">{ic}<h3>{title}</h3>{body}</div>'
+def inner(opening, *sections):
+    return f'<div class="story">{opening}</div>\n<div class="after">\n' + "\n".join(sections) + "\n</div>"
 
 
-def _team(color, img, name, role, desc):
-    return (f'<div class="team-card tile--{color}">'
-            f'<img src="./assets/img/{img}.jpg" alt="{name}" width="118" height="118" loading="lazy">'
-            f'<h3>{name}</h3><p class="role">{role}</p><p>{desc}</p></div>')
+def rows(items, cls="rows", tag="ul"):
+    return f'<{tag} class="{cls}">' + "".join(f"<li><h3>{h}</h3><p>{p}</p></li>" for h, p in items) + f"</{tag}>"
 
 
-# (title, description, brand colour, icon) — colours/icons read from the live site.
+def table(head, body, caption=""):
+    cap = f"<caption>{caption}</caption>" if caption else ""
+    th = "".join(f'<th scope="col">{x}</th>' for x in head)
+    tr = "".join(f'<tr><th scope="row">{r[0]}</th>' + "".join(f"<td>{x}</td>" for x in r[1:]) + "</tr>" for r in body)
+    return f"<table>{cap}<thead><tr>{th}</tr></thead><tbody>{tr}</tbody></table>"
+
+
+def more(href, about):
+    return f'<a class="btn line" href="{href}" aria-label="More Information about {about}">More Information</a>'
+
+
+def check(items, say, strict=False):
+    lis = "".join(f'<li><label><input type="checkbox"><span><b>{h}</b>{p}</span></label></li>' for h, p in items)
+    s = ' data-strict="1"' if strict else ""
+    return f"<form class=\"check\"{s} data-say='{esc(json.dumps(say, ensure_ascii=False))}'><ul class=\"rows\">{lis}</ul></form><p class=\"result\" role=\"status\"></p>"
+
+
+BOOK = f'<a class="btn" href="{BOOK_CALL}">Book</a>'
+CONTACT = '<a class="btn line" href="./contact">Contact</a>'
+
+GATE = ('<canvas id="gate" role="img" aria-label="Animation of actions flowing to a checkpoint. '
+        'Approved actions pass. Unapproved ones are stopped."></canvas>')
+TRY = '<button class="btn line" id="try" type="button">Try to sneak one past</button><span class="bad" id="tried" role="status"></span>'
+
+ROOM_TABS = ('<div class="tabs" id="what-if" role="group" aria-label="Pick a change"><button type="button" aria-pressed="true">Today</button>'
+             '<button type="button" aria-pressed="false">10% more load</button><button type="button" aria-pressed="false">1 cooler fails</button>'
+             '<button type="button" aria-pressed="false">It fails, cut load 20%</button></div>')
+ROOM = ('<canvas id="room" role="img" aria-label="A wireframe equipment room above a temperature forecast for the next 60 minutes. '
+        'The line turns orange if the room passes its limit of 90 degrees Fahrenheit."></canvas>')
+ROOM_OUT = ('<dl class="rows"><div><dt>In 60 minutes</dt><dd class="good" id="temp">75°F</dd></div>'
+            '<div><dt>90°F limit</dt><dd class="good" id="time">Stays under it</dd></div></dl>')
+ROOM_NOTE = '<p class="small">An illustration. It runs 1 real heat equation on a made-up room.</p>'
+
+RELATION = (f'<p>Dr.&nbsp;Dobrin founded Qantm AI and leads it. He is also CEO and co-founder of <a href="{HEV}">hevelius</a>, '
+            'formerly ARYA Labs, the separate company that develops {what}. Qantm AI is the advisory firm.</p>')
+
+# The 6 offerings. Names are TAB's; what each covers comes from the scope already published in llms.txt.
 OFFERINGS = [
-    ("AI iQ™ Governance & Ethics Alignment", "Ensuring your AI initiatives align with the highest ethical standards", "red", "shield"),
-    ("AI iQ™ Readiness Assessment", "Discover how ready your organization is to leap into the AI revolution", "navy", "target"),
-    ("AI iQ™ Strategy Development", "Crafting a winning strategy tailored to your unique aspirations", "gold", "cog"),
-    ("AI iQ™ Executive Education", "Empowering your leadership with AI landscape navigation skills", "pink", "users"),
-    ("AI iQ™ GenAI Capability Tuning", "Fine-tuning your generative AI capabilities for maximum impact", "cyan", "brain"),
-    ("AI iQ™ GenAI/ML Implementation", "Achieving excellence in AI and machine learning operations", "purple", "sparkles"),
+    ("AI iQ™ Readiness Assessment", "Where you stand today: your data, your technology, your people, and the use cases worth doing first."),
+    ("AI iQ™ Strategy Development", "A plan with a sequence and a business case, including an implementation roadmap and return on investment."),
+    ("AI iQ™ Governance &amp; Ethics Alignment", "Who can approve an AI system, what it’s allowed to do, and how you show that to a board or a regulator."),
+    ("AI iQ™ Executive Education", "Workshops for leaders who have to make AI decisions, and technical training for the teams that carry them out."),
+    ("AI iQ™ GenAI Capability Tuning", "Getting generative AI you already have to do a specific job well."),
+    ("AI iQ™ GenAI/ML Implementation", "Vendor selection, integration planning, technical architecture, and change management."),
+]
+CLIENTS = [
+    ("Government", "National and public-sector bodies in the Middle East"),
+    ("Telecommunications", "Carriers and network operators"),
+    ("Biotech and life sciences", "Biotech and life sciences organizations"),
+    ("Software and technology", "Software and technology companies"),
+    ("Banking and financial services", "Banks and financial institutions"),
+    ("Global nonprofits", "Nonprofits and NGOs worldwide"),
 ]
 
-home_body = f"""
-<div class="hero">
-  <p>Most AI initiatives stall between the demo and the boardroom. Qantm AI closes that gap with the AI iQ&trade; approach &mdash; readiness assessments, governance guardrails, and hands-on implementation for enterprises and governments moving from pilots to production.</p>
+
+# ---------- Home ----------
+home = f"""<div class="story">
+{step(3, "Turn AI ambition into governed, <span class=\"nb\">in-production</span> results.", f'''<p class="say">Qantm AI helps companies and governments move AI from pilot to production, with controls that keep it accountable. Led by Dr.&nbsp;Seth Dobrin, IBM’s first Global Chief AI Officer.</p>
+<div class="acts">{BOOK}{more("./services", "our services")}</div>''')}
+{step(4, "Built for organizations that answer to someone.", '''<p class="say">Our clients include governments, telecom carriers, banks, and life sciences organizations. Their AI has to hold up in front of a board, a regulator, and the public.</p>''', "h2")}
 </div>
-<section id="offerings">
-  <h2>Our AI iQ&trade; Offerings</h2>
-  <div class="tiles">
-{"".join('    ' + _tile(c, i, t, f'<p>{d}</p>') + chr(10) for t, d, c, i in OFFERINGS)}  </div>
-</section>
-<section id="our-work">
-  <h2>Our Work</h2>
-  <p class="lede">Most of our engagements are confidential &mdash; our clients ask us not to publish their names, and we honor that. What we can share is the breadth of organizations that trust Qantm AI to move from AI ambition to production:</p>
-  <div class="tiles">
-    {_tile("navy", "landmark", "Government", "<p>National and public-sector bodies in the Middle East.</p>")}
-    {_tile("cyan", "radio-tower", "Telecommunications", "<p>Telecom carriers and network operators.</p>")}
-    {_tile("purple", "flask-conical", "Biotech &amp; Life Sciences", "<p>Biotech and life-sciences organizations.</p>")}
-    {_tile("gold", "code", "Software &amp; Technology", "<p>Software and technology companies.</p>")}
-    {_tile("red", "banknote", "Banking &amp; Financial Services", "<p>Banks and financial institutions.</p>")}
-    {_tile("pink", "globe", "Global Nonprofits &amp; NGOs", "<p>Mission-driven nonprofits and NGOs worldwide.</p>")}
-  </div>
-</section>
-<section id="ethics">
-  <h2>Ethical AI Governance</h2>
-  <p class="lede">At Qantm AI, we put ethical practices front and center in every engagement. Our comprehensive governance frameworks and robust data privacy safeguards keep AI transparent and accountable&mdash;because integrity isn&rsquo;t a trend, it&rsquo;s the foundation of AI you can defend to your board, your regulators, and your customers.</p>
-</section>
-<section id="cta">
-  <h2>Move from AI pilots to production</h2>
-  <p class="lede">Talk to Qantm AI about a readiness assessment, a governance framework, or hands-on implementation &mdash; and turn stalled initiatives into governed, in-production results.</p>
-  <img class="cta-image" src="./assets/img/join-ai-revolution.jpg" alt="Qantm AI — from AI pilots to production" width="500" height="300" loading="lazy">
-  <div class="cta-row"><a class="btn pri" href="./contact">Contact us</a></div>
-</section>
-"""
-
-services_body = f"""
-<p class="lede" style="margin-top:2.2rem">Transform your organization with the AI iQ&trade; approach &mdash; a clear path from readiness and strategy to governed, in-production AI.</p>
-<section id="offerings">
-  <h2>Our AI iQ&trade; Offerings</h2>
-  <div class="tiles">
-{"".join('    ' + _tile(c, i, t, f'<p>{d}</p>') + chr(10) for t, d, c, i in OFFERINGS)}  </div>
-</section>
-<section>
-  <h2>Why Choose Us?</h2>
-  <p class="lede">We combine deep AI expertise with practical business experience to deliver real results.</p>
-  <div class="tiles">
-    {_tile("pink", "lightbulb", "Expert Knowledge", "<p>Access to leading AI experts and latest technologies.</p>")}
-    {_tile("gold", "chart", "Proven Results", "<p>Track record of successful AI implementations.</p>")}
-    {_tile("red", "shield", "Trusted Partner", "<p>Long-term support and guidance throughout your AI journey.</p>")}
-  </div>
-  <div class="cta-row"><a class="btn pri" href="./contact">Book a call</a></div>
-</section>
-"""
-
-about_body = f"""
-<p class="lede" style="margin-top:2.2rem">We're a team of AI experts and business strategists helping organizations navigate the future of technology.</p>
-<section>
-  <div class="split">
-    <img src="./assets/img/ipad-playbook.jpg" alt="Qantm AI Playbook on iPad" width="1000" height="526" loading="lazy">
-    <div class="prose">
-      <h2 style="text-align:left">Our Mission</h2>
-      <p>At Qantm AI, we believe in democratizing artificial intelligence for businesses of all sizes. Our mission is to bridge the gap between cutting-edge AI technology and practical business applications, ensuring our clients stay ahead in an increasingly digital world.</p>
-    </div>
-  </div>
-</section>
-<section>
-  <h2>Our Values</h2>
-  <div class="tiles tiles-4">
-    {_tile("navy", None, "Innovation", "<p>Constantly pushing boundaries and exploring new possibilities in AI.</p>")}
-    {_tile("purple", None, "Excellence", "<p>Delivering high-quality solutions that drive real business value.</p>")}
-    {_tile("cyan", None, "Partnership", "<p>Building long-term relationships based on trust and mutual success.</p>")}
-    {_tile("red", None, "Responsibility", "<p>Ensuring ethical AI development and sustainable practices.</p>")}
-  </div>
-</section>
-<section>
-  <h2>Our Team</h2>
-  <div class="team-grid">
-    {_team("pink", "team-seth", "Dr. Seth Dobrin", "CEO &amp; AI Strategist", "Formerly IBM's first-ever Global Chief AI Officer &mdash; 15+ years transforming business through AI.")}
-    {_team("gold", "team-rudd", "Tabitha Rudd", "COO", "Business operations, marketing, sales operations &amp; partnership relations.")}
-    {_team("cyan", "team-gigi", "Gigi Frenchie", "CSO", "Cookie breach &amp; toy phishing expert, specializing in robust package delivery safety protocols &amp; team crisis management.")}
-    {_team("red", "team-dot", "Dot LeBot", "MDL", "Development, implementation, and management helper.")}
-  </div>
-</section>
-"""
-
-contact_body = f"""
-  <p class="lede" style="margin-top:2.2rem">Book a call or drop us a line &mdash; whichever is easier. We&rsquo;d love to hear from you.</p>
-
-  <div class="card booking-card">
-    <div>
-      <h2 style="margin:0 0 .35rem;font-size:1.15rem">Book a 30-minute AI readiness call</h2>
-      <p style="margin:0">Pick a time that works &mdash; it goes straight into our calendar.</p>
-    </div>
-    <a class="btn blue" href="https://calendar.app.google/fyVQVA7XUn4NtttM9" target="_blank" rel="noopener">Book a call &rarr;</a>
-  </div>
-
-  <div class="kv" style="margin-top:2.2rem">
-    <div class="card"><strong>Email</strong><a href="mailto:info@qantm.ai">info@qantm.ai</a></div>
-    <div class="card"><strong>Business hours</strong>Monday&ndash;Friday<br>9:00 AM&ndash;5:00 PM CST</div>
-  </div>
-  <p class="lede" style="margin-top:1.6rem">Prefer email? Reach us at <a href="mailto:info@qantm.ai">info@qantm.ai</a> &mdash; we typically respond within 24&ndash;48 business hours.</p>
-  """
-
-nf_body = """
-<p class="lede" style="margin-top:2.2rem">That page doesn't exist. Try the navigation above, or head <a href="./">home</a>.</p>
-"""
-
-import json as _json
-import html as _html
+<div class="after">
+{sec("6 ways we help.", rows(OFFERINGS) + f'<div class="acts">{more("./services", "our services")}</div>', sid="offerings")}
+<section class="sec live" id="safety"><div class="wrap">
+<div><h2>Put the control outside the AI.</h2>
+<p class="say">AI agents can move money, change records, and run code. A safety kernel is a separate program that has to approve each consequential action before it happens. The AI can’t edit it or skip it.</p>
+<div class="acts">{more("./safety-kernel", "the safety kernel")}{TRY}</div></div>
+{GATE}
+</div></section>
+<section class="sec live lab" id="world"><div class="wrap">
+<div><h2>Test the decision before you make it.</h2>
+<p class="say">A world model predicts how a physical system responds to a change. Pick one and watch the next hour in this equipment room.</p>
+{ROOM_TABS}
+{ROOM_OUT}
+<div class="acts">{more("./world-models", "world models")}</div>
+{ROOM_NOTE}</div>
+{ROOM}
+</div></section>
+{sec("Who we work with.", rows(CLIENTS), '<p class="say">Most of our engagements are confidential. Clients ask us not to publish their names, and we honor that.</p>', "our-work")}
+<section class="sec" id="founder"><div class="wrap">
+<div><h2>Led by the person who wrote the book.</h2>
+<p class="say">Dr.&nbsp;Dobrin was IBM’s first Global Chief AI Officer and wrote the AI iQ books. He is also CEO and co-founder of hevelius, which builds world models.</p>
+<div class="acts">{more("./about", "the team")}</div></div>
+<div class="books">
+<article class="book"><div class="vol"><img width="640" height="1050" src="./assets/img/reality-wins.jpg" alt="Cover of AI iQ for World Models. Reality Wins: Physical AI and the Post-LLM Economy, by Dr. Seth Dobrin" loading="lazy"></div>
+<h3>AI iQ for World Models</h3><p>Reality Wins: Physical AI and the Post-LLM Economy</p></article>
+<article class="book"><div class="vol"><img width="640" height="927" src="./assets/img/ai-iq.jpg" alt="Cover of AI iQ for a Human-Focused Future, by Dr. Seth Dobrin" loading="lazy"></div>
+<h3>AI iQ for a <span class="nb">Human-Focused</span> Future</h3><p>Strategy, Talent, and Culture</p></article>
+</div>
+</div></section>
+{sec('Start with a <span class="nb">30-minute</span> call.', f'''<p>Bring the AI project that’s stuck, or the one you’re about to approve. We’ll talk through what’s in the way.</p>
+<div class="acts">{BOOK}{CONTACT}</div>''', sid="call")}
+</div>"""
 
 
-def _media_body():
-    """Render the Media page as a portfolio: a stats band, a featured book, a
-    decade-of-speaking timeline, media cards, and a publications list.
+# ---------- Services ----------
+services = inner(
+    step(3, "AI advisory services", f'''<p>Most AI projects stall somewhere between the demo and daily use. The AI iQ™ approach covers that whole distance: readiness, strategy, governance, training, and implementation.</p>
+<div class="acts">{BOOK}{CONTACT}</div>'''),
+    sec("What we do", rows(OFFERINGS)),
+    sec("Which one to start with", table(["If this is you", "Start with"], [
+        ["We have ideas and no order to do them in", "Readiness Assessment"],
+        ["We have pilots that never reached production", "Readiness Assessment, then Implementation"],
+        ["The board is asking who controls our AI", "Governance &amp; Ethics Alignment"],
+        ["Our leaders don’t agree on what AI can do", "Executive Education"],
+        ["We bought generative AI and few people use it", "GenAI Capability Tuning"],
+    ])),
+    sec("2 subjects to know now", rows([
+        ('<a href="./safety-kernel">Safety kernel</a>', "How to keep an AI agent from taking an action nobody approved."),
+        ('<a href="./world-models">World models</a>', "AI that predicts what a physical system will do, so you can test a change first."),
+    ])),
+    sec("Governance is part of every engagement", "<p>Every engagement includes governance and data privacy. You should be able to explain your AI to your board, your regulators, and your customers.</p>"),
+)
 
-    The 23 source categories in data/media-catalog.json are regrouped into eight
-    sections; nothing is invented \u2014 every card is a real {title, detail, url}
-    entry, and the timeline years are parsed from the category names.
-    """
-    import re as _re
-    cats = _json.load(open("data/media-catalog.json", encoding="utf-8"))
+# ---------- Safety kernel ----------
+KERNEL_SAY = [
+    "Check each one that’s true of your AI today.",
+    "The AI, or anyone who manipulates it, still has at least 3 ways around the control.",
+    "There are still 2 ways around the control.",
+    "1 gap left. It only takes 1.",
+    "Your control meets all 4 rules in the paper. Now test it: try to get a forbidden action through.",
+]
+kernel = f"""<div class="front"><div class="step"><div class="wrap"><div><h1>Put the control outside the AI.</h1>
+<p><strong>An AI safety kernel is a separate program that must approve every consequential action an AI system takes, before it happens.</strong> The AI can’t edit it, skip it, or switch it off.</p>
+<p>That matters once AI can act. An agent that sends payments or changes records needs more than instructions to behave.</p>
+<div class="acts">{BOOK}{TRY}</div></div>
+{GATE}</div></div></div>
+<div class="after">
+{sec("What each kind of control covers", table(["Control", "What it governs", "Can the AI get around it?"], [
+    ["Written policy", "What people are supposed to do", "Yes. Nothing in the software enforces it."],
+    ["Training", "How the AI tends to behave", "Yes. A tendency is not a guarantee."],
+    ["Prompts and filters", "What the AI is allowed to say", "Often. They tend to run in the same process as the AI."],
+    ["Safety kernel", "What the AI is allowed to do", "It’s designed so it can’t. No approval, no action."],
+]) + "<p>You need more than 1 of these. The kernel is the one that governs actions.</p>")}
+{sec("Check your own AI", check([
+    ("It runs separately", "The control is its own program. The AI can’t change its code or settings."),
+    ("There’s no other route", "Every consequential action goes through the control. The AI doesn’t choose when to ask."),
+    ("It fails closed", "If the control stops answering, actions stop too."),
+    ("It leaves signed evidence", "An outside party can verify what was approved without taking your word for it."),
+], KERNEL_SAY, True) + f'<p class="small">The 4 rules come from <a href="{P_KERNEL}">The Unfireable Safety Kernel</a>.</p>',
+    '<p class="say">Pick 1 AI system that can take action. Which of these are true?</p>', "check")}
+{sec("Where to look first", "<p>Start with the actions that are hard to undo. A few examples:</p>" + table(["Sector", "Actions that should need approval"], [
+    ["Banking", "Sending a payment, changing a credit limit, closing an account"],
+    ["Telecom", "Changing a network configuration, taking a site offline"],
+    ["Life sciences", "Editing a batch record, changing equipment settings"],
+    ["Government", "Issuing or stopping a benefit, releasing a personal record"],
+    ["Software", "Deploying code, deleting data, granting access"],
+]))}
+{sec("What it takes to put one in", rows([
+    ("List the actions", "Write down every action the AI can take that someone would have to answer for."),
+    ("Close the other routes", "Make the kernel the only way to reach those actions."),
+    ("Keep the key yourself", "The key that authorizes the policy is created and held outside the kernel, by you."),
+    ("Refuse to start without it", "If the kernel isn’t running, the AI doesn’t run."),
+    ("Give auditors the log", "Signed records let them check what was approved on their own."),
+    ("Try to break it", "Attack it before someone else does, and keep the results."),
+], tag="ol"))}
+{sec("What the evidence shows so far", f'''<p>Dr.&nbsp;Dobrin and Łukasz Chmiel published the design, the code, and their test results in June 2026.</p>
+{table(["What they report", "Result"], [
+    ["Approval requests in the attack tests", "6,240, with no bypass"],
+    ["Attempts by a self-modifying AI to change its own safety-critical core", "704, all refused"],
+    ["The rule that refuses an action when the kernel can’t be reached", "Proved mathematically"],
+])}
+<h3>What it doesn’t settle</h3>
+<p>The authors ran these tests themselves and say outside testing is still to come. The kernel governs actions, so it won’t catch a wrong answer or a manipulated conversation. And if it goes offline, work stops until it’s back.</p>
+<div class="acts"><a class="btn line" href="{SETH}safety-kernel" aria-label="More Information about how the kernel works, on Dr. Dobrin’s site">More Information</a></div>''')}
+{sec("How we help", f'''<p>Qantm AI works on the decisions around the technology: which of your AI systems can act, which actions need approval, who holds the key, and what your auditors will ask for. That’s part of our <a href="./services">governance and readiness work</a>.</p>
+{RELATION.format(what="the kernel")}
+<div class="acts">{BOOK}{CONTACT}</div>''')}
+{sec("Common questions", '''<h3>Is a safety kernel the same as guardrails?</h3>
+<p>No. Guardrails usually check what the AI says and often run alongside it. A safety kernel checks what the AI does, from a separate process.</p>
+<h3>Does a chatbot need one?</h3>
+<p>If it only writes text, start with filters and human review. Once it can issue a refund or change an account, it’s taking actions.</p>
+<h3>Does it replace our AI policy?</h3>
+<p>No. Your policy decides what’s allowed. The kernel enforces it.</p>
+<h3>Can we use it without buying anything?</h3>
+<p>The code is <a href="''' + KERNEL_CODE + '''">public on GitHub</a> under the Apache 2.0 license.</p>''')}
+{sec("Source", f'<ul class="rows"><li>Dobrin and Chmiel, <a href="{P_KERNEL}">The Unfireable Safety Kernel: Execution-Time AI Alignment for AI Agents and Other Escapable AI Systems</a>, arXiv, June 2026</li></ul><p>It’s a preprint: public, with no journal review listed.</p>')}
+</div>"""
 
-    def esc(s):
-        return _html.escape(str(s))
+# ---------- World models ----------
+FIT_SAY = [
+    "Check each one that’s true of the problem you have in mind.",
+    "Probably not a fit. A simpler tool will likely do.",
+    "Maybe. Look at a simpler model first.",
+    "Worth a closer look.",
+    "A strong candidate. Start with 1 system and 1 question.",
+    "A very strong candidate. Start with 1 system and 1 question.",
+]
+world = inner(
+    step(4, "Test the decision before you make it.", f'''<p><strong>A world model is AI that predicts how a physical system will respond to a change.</strong> A hotter day, a failed pump, a new part: you see the likely result first, while it’s still cheap to change your mind.</p>
+<div class="acts">{BOOK}{CONTACT}</div>'''),
+    sec("Try 4 decisions", f"{ROOM_TABS}{ROOM}{ROOM_OUT}{ROOM_NOTE}<p>Losing a cooler takes this room past its limit in about half an hour. Cutting the load by 20% keeps it under. That’s the use of a world model: you find the fix before you need it.</p>",
+        '<p class="say">An equipment room with 2 coolers and a 90°F limit. What happens in the next hour?</p>', "try-it"),
+    sec("Where one could pay off", "<p>The best cases are physical, expensive to get wrong, and hard to test for real.</p>" + table(["Sector", "A question to put to it"], [
+        ["Telecom", "How long does this site stay within limits if the cooling fails?"],
+        ["Energy and industry", "Can we run this pump harder without shortening its life?"],
+        ["Life sciences", "What does a temperature change do to this batch?"],
+        ["Medical devices", "Can the same sensors measure something new?"],
+        ["Government", "Which part of this water network fails first in a heat wave?"],
+    ], "Examples to start a conversation")),
+    sec("Is your problem a fit?", check([
+        ("It’s physical", "Heat, flow, motion, pressure, wear. Something you could measure with an instrument."),
+        ("The science is known", "Engineers can already describe how it works, even if nobody has time to calculate it."),
+        ("A mistake is expensive", "In money, downtime, or safety."),
+        ("You can’t just try it", "Testing on the real system is slow, costly, or dangerous."),
+        ("You can check the answer", "You have sensors or records to compare a prediction against."),
+    ], FIT_SAY), sid="fit"),
+    sec("What to have ready", rows([
+        ("1 decision", "The change you want to test, and who will act on the answer."),
+        ("The specs", "Drawings, equipment specifications, and operating limits."),
+        ("A record of what happened", "Sensor history or maintenance logs, so a prediction can be checked against reality."),
+        ("Someone who knows the system", "The engineer who can tell when an answer looks wrong."),
+    ])),
+    sec("6 questions to ask a vendor", rows([
+        ("What happens when the physics isn’t covered?", "A good system says so and stops. A risky one guesses."),
+        ("Do we get the same answer twice?", "If the same inputs give a different result, you can’t audit it."),
+        ("Was this measured or simulated?", "Ask about every number on the slide. Both can be useful. They aren’t the same."),
+        ("How far ahead has it been tested?", "Small errors can build up over a long forecast. Ask what it was compared with, and for how long."),
+        ("Who owns the model and the data?", "Get it in the contract, along with what happens when you leave."),
+        ("Where does it run?", "In your building, in your cloud, or in theirs."),
+    ], tag="ol")),
+    sec("What the research says", f'''<p>There are 2 broad approaches. One learns patterns from data. The other starts from the laws of physics. Dr.&nbsp;Dobrin works on the second.</p>
+<p>In a June 2026 paper, he and Łukasz Chmiel argue that pattern-based models drift as they predict further ahead, and that models built on the correct physical laws don’t drift the same way. The result is mathematical. The paper leaves a head-to-head test for later, and it says physics-based models only work where the laws are known. No model can predict a chaotic system, such as the weather, forever.</p>
+<div class="acts"><a class="btn line" href="{SETH}world-models" aria-label="More Information about how world models work, on Dr. Dobrin’s site">More Information</a></div>'''),
+    sec("How we help", f'''<p>Qantm AI helps you decide whether a world model is the right tool, choose the first problem, and ask vendors the right questions. That’s part of our <a href="./services">readiness and strategy work</a>. Sometimes the answer is a spreadsheet.</p>
+{RELATION.format(what="physics-based world models")}
+<div class="acts">{BOOK}{CONTACT}</div>'''),
+    sec("Sources", f'''<ul class="rows">
+<li>Dobrin and Chmiel, <a href="{P_DRIFT}">Identifiability Without Gaussianity: Symbolic World Models and Near-Infinite Temporal Consistency</a>, arXiv, June 2026</li>
+<li>Dobrin and Chmiel, <a href="{P_ARYA}">ARYA: A Physics-Constrained Composable &amp; Deterministic World Model Architecture</a>, arXiv, March 2026</li>
+</ul><p>Both are preprints: public, with no journal review listed.</p>'''),
+)
 
-    def sec_of(name):
-        if name == "Book":
-            return "book"
-        if name.startswith("Podcasts"):
-            return "podcasts"
-        if name.startswith("YouTube"):
-            return "video"
-        if name.startswith("TV"):
-            return "tv"
-        if name.startswith("Silicon Sands"):
-            return "newsletter"
-        if name.startswith("Speaking"):
-            return "speaking"
-        if name.startswith("Academic"):
-            return "research"
-        if name.startswith("Articles"):
-            return "articles"
-        return "elsewhere"
+# ---------- About ----------
+TEAM = [
+    ("team-seth", "Dr. Seth Dobrin", "Founder and CEO. IBM’s first Global Chief AI Officer, with more than 15 years in AI and business. Also CEO and co-founder of hevelius."),
+    ("team-rudd", "Tabitha Rudd", "COO. Business operations, marketing, sales operations, and partnerships."),
+    ("team-gigi", "Gigi Frenchie", "CSO. Cookie breach and toy phishing expert. Specializes in package delivery safety protocols and team crisis management."),
+    ("team-dot", "Dot LeBot", "MDL. Helps with development, implementation, and management."),
+]
+about = inner(
+    step(3, "About Qantm AI", f'''<p>Qantm AI is an AI advisory firm. Dr.&nbsp;Seth Dobrin founded it in 2022, after serving as IBM’s first Global Chief AI Officer. We help businesses of every size, and governments, get AI into daily use and keep it accountable.</p>
+<div class="acts"><a class="btn line" href="{SETH}" aria-label="More Information about Dr. Dobrin">More Information</a></div>'''),
+    sec("The team", '<ul class="rows team">' + "".join(
+        f'<li><img src="./assets/img/{i}.jpg" alt="Portrait of {n}" width="150" height="150" loading="lazy"><div><h3>{n}</h3><p>{d}</p></div></li>' for i, n, d in TEAM) + "</ul>"),
+    sec("How we work", rows([
+        ("We start with the business", "The question is what the organization needs to do better. AI comes second."),
+        ("Governance from day 1", "Ethics and data privacy are part of the plan from the start."),
+        ("We stay", "Long-term relationships, built on trust."),
+        ("We keep confidences", "Most of our clients ask us not to publish their names, so we don’t."),
+    ])),
+    sec("Related work", rows([
+        (f'<a href="{HEV}">hevelius</a>', "Dr. Dobrin’s other company, formerly ARYA Labs. It builds world models on the laws of physics."),
+        ('<a href="https://0penrx.org"><span class="zero">0</span>penRX</a>', "Our free prescription price site. It shows cash prices, with no account needed."),
+        ('<a href="https://siliconsandstudio.substack.com/">Silicon Sands News</a>', "Dr. Dobrin’s newsletter on AI, deep tech, and responsible investment."),
+    ])),
+)
 
-    by = {}
+# ---------- Contact ----------
+contact = inner(
+    step(4, "Talk to us", f'''<p>Book a 30-minute AI readiness call at a time that suits you, or send an email. We usually reply within 1 to 2 business days.</p>
+<div class="acts">{BOOK}<a class="btn line" href="mailto:{EMAIL}">Contact</a></div>'''),
+    sec("Details", f'''<dl class="rows facts">
+<div><dt>Email</dt><dd><a href="mailto:{EMAIL}">{EMAIL}</a></dd></div>
+<div><dt>Hours</dt><dd>Monday to Friday, <span class="nb">9:00 AM to 5:00 PM</span> Central</dd></div>
+<div><dt>LinkedIn</dt><dd><a href="https://www.linkedin.com/company/qantm-ai/">Qantm AI</a></dd></div>
+</dl>'''),
+    sec("What to bring", rows([
+        ("The problem", "What you want to be better, in 1 sentence."),
+        ("Where it stands", "An idea, a pilot, or something already running."),
+        ("Who has to say yes", "And what they’re worried about."),
+    ])),
+)
+
+not_found = inner(step(3, "That page isn’t here.", '<p>It may have moved. The menu above has everything on the site.</p><div class="acts"><a class="btn" href="./">Home</a></div>'))
+
+
+# ---------- Media: every entry comes from data/media-catalog.json ----------
+def build_media():
+    cats = json.load(open("data/media-catalog.json", encoding="utf-8"))
+    groups = [("speaking", "Talks and conferences", "Speaking"), ("video", "Video", "YouTube"), ("podcasts", "Podcasts", "Podcasts"),
+              ("press", "TV and press", "TV"), ("research", "Research", "Academic"), ("articles", "Articles", "Articles"),
+              ("newsletter", "Silicon Sands News", "Silicon Sands"), ("profiles", "Profiles", "S")]
+    got = {g[0]: [] for g in groups}
     for c in cats:
-        by.setdefault(sec_of(c["name"]), []).append(c)
-
-    def items_of(key):
-        return [it for c in by.get(key, []) for it in c["items"]]
-
-    def count(key):
-        return len(items_of(key))
-
-    # (key, label, icon, accent) \u2014 order defines the page and the section nav.
-    SECTIONS = [s for s in [
-        ("book", "The Book", "book-open", "navy"),
-        ("speaking", "Speaking & Conferences", "presentation", "pink"),
-        ("video", "Video & Keynotes", "video", "red"),
-        ("podcasts", "Podcasts", "mic", "purple"),
-        ("tv", "TV, Broadcast & Press", "tv", "gold"),
-        ("newsletter", "Silicon Sands Newsletter", "newspaper", "cyan"),
-        ("articles", "Articles & Op-Eds", "square-pen", "red"),
-        ("research", "Research & Publications", "graduation-cap", "navy"),
-        ("elsewhere", "Profiles & Elsewhere", "arrow-up-right", "purple"),
-    ] if s[0] in by]
-
-    def head(key, label, icon, accent):
-        n = count(key)
-        badge = f'<span class="msec-count">{n}</span>' if (n and key != "book") else ""
-        return (f'<div class="msec-head"><span class="msec-icon tile--{accent}">{_icon(icon)}</span>'
-                f'<h2>{esc(label)}</h2>{badge}</div>')
-
-    out = [
-        '<p class="lede" style="margin-top:2rem">Dr. Seth Dobrin \u2014 author, keynote speaker, and a '
-        'widely-cited voice in enterprise and responsible AI. A decade of talks, interviews, '
-        'broadcasts, and peer-reviewed research, gathered in one place.</p>'
-    ]
-
-    # Stats band (real counts).
-    stats = [
-        (count("speaking"), "Talks &amp; keynotes"),
-        (count("video") + count("podcasts"), "Podcasts &amp; videos"),
-        (count("research"), "Publications"),
-        (count("tv"), "TV &amp; press"),
-    ]
-    out.append('<div class="mstats">' + "".join(
-        f'<div class="mstat"><span class="mstat-n">{n}</span><span class="mstat-l">{l}</span></div>'
-        for n, l in stats if n) + '</div>')
-
-    # Section nav.
-    out.append('<nav class="media-nav" aria-label="Jump to a section">' + "".join(
-        f'<a href="#sec-{k}">{esc(lbl)}</a>' for k, lbl, _i, _a in SECTIONS) + '</nav>')
-
-    for key, label, icon, accent in SECTIONS:
-        if key == "book":
-            b = items_of("book")
-            title = b[0]["title"] if b else "AI iQ for a Human-Focused Future"
-            btns = "".join(
-                f'<a class="btn pri" href="{esc(it["url"])}" target="_blank" rel="noopener">'
-                f'{esc(it["detail"].split(chr(8212))[0].strip())}</a>' for it in b)
-            out.append(
-                f'<section id="sec-book" class="msec">{head(key, label, icon, accent)}'
-                f'<div class="book-feature">'
-                f'<div class="book-cover tile--{accent}"><span class="book-cover-tag">Book &middot; 2024</span>'
-                f'<span class="book-cover-title">{esc(title)}</span>'
-                f'<span class="book-cover-by">Dr. Seth Dobrin</span></div>'
-                f'<div class="book-meta"><h3 class="book-title">{esc(title)}</h3>'
-                f'<p class="book-sub">By Dr. Seth Dobrin &middot; Routledge / CRC Press &middot; 2024</p>'
-                f'<p class="book-get">Get the book:</p>'
-                f'<div class="cta-row" style="justify-content:flex-start">{btns}</div>'
-                f'</div></div></section>')
-        elif key == "speaking":
-            years = []
-            for c in by["speaking"]:
-                m = _re.search(r"(\d{4})", c["name"])
-                years.append((int(m.group(1)) if m else 0, c["items"]))
-            years.sort(key=lambda x: -x[0])
-            tl = [f'<section id="sec-speaking" class="msec">{head(key, label, icon, accent)}'
-                  f'<p class="msec-sub">{count("speaking")} engagements across 2017\u20132026.</p>'
-                  '<div class="timeline">']
-            for yr, its in years:
-                rows = "".join(
-                    f'<a class="tl-item" href="{esc(it["url"])}" target="_blank" rel="noopener">'
-                    f'<span class="tl-date">{esc(it["detail"])}</span>'
-                    f'<span class="tl-title">{esc(it["title"])}</span></a>' for it in its)
-                tl.append(f'<div class="tl-year"><div class="tl-marker">{yr}</div>'
-                          f'<div class="tl-items">{rows}</div></div>')
-            tl.append('</div></section>')
-            out.append("".join(tl))
-        elif key == "research":
-            rows = "".join(
-                f'<li><a href="{esc(it["url"])}" target="_blank" rel="noopener">{esc(it["title"])}</a>'
-                f'<span class="pub-year">{esc(it["detail"])}</span></li>' for it in items_of("research"))
-            out.append(f'<section id="sec-research" class="msec">{head(key, label, icon, accent)}'
-                       f'<ul class="pub-list">{rows}</ul></section>')
-        elif key == "elsewhere":
-            chips = "".join(
-                f'<a class="mchip" href="{esc(it["url"])}" target="_blank" rel="noopener">{esc(it["title"])}</a>'
-                for it in items_of("elsewhere"))
-            out.append(f'<section id="sec-elsewhere" class="msec">{head(key, label, icon, accent)}'
-                       f'<div class="mchips">{chips}</div></section>')
-        else:
-            cards = "".join(
-                f'<a class="mcard" href="{esc(it["url"])}" target="_blank" rel="noopener">'
-                f'<span class="mcard-date">{esc(it["detail"])}</span>'
-                f'<span class="mcard-title">{esc(it["title"])}</span>'
-                f'<span class="mcard-go">{_icon("arrow-up-right")}</span></a>' for it in items_of(key))
-            out.append(f'<section id="sec-{key}" class="msec">{head(key, label, icon, accent)}'
-                       f'<div class="mcards">{cards}</div></section>')
-
-    return "\n".join(out)
+        if c["name"] == "Book":
+            continue
+        key = next(k for k, _, pre in groups if c["name"].startswith(pre) and not (k == "speaking" and not c["name"].startswith("Speaking &")))
+        year = re.search(r"\d{4}$", c["name"])
+        got[key].append((int(year.group()) if year else 0, c["items"]))
+    out, total = [], 0
+    for key, label, _ in groups:
+        items = [i for _, its in sorted(got[key], key=lambda x: -x[0]) for i in its]
+        total += len(items)
+        li = "".join(f'<li><h3><a href="{esc(i["url"])}">{esc(plain(i["title"]))}</a></h3><p>{esc(plain(i["detail"]))}</p></li>' for i in items)
+        out.append(sec(label, f'<ul class="rows">{li}</ul>', f'<p class="say">{len(items)} entries</p>', key))
+    links = "".join(f'<li><h3><a href="#{k}">{label}</a></h3><p>{sum(len(i) for _, i in got[k])} entries</p></li>' for k, label, _ in groups)
+    books = """<section class="sec" id="books"><div class="wrap"><div><h2>Books</h2></div>
+<div class="books">
+<article class="book"><div class="vol"><img width="640" height="1050" src="./assets/img/reality-wins.jpg" alt="Cover of AI iQ for World Models, by Dr. Seth Dobrin" loading="lazy"></div>
+<h3>AI iQ for World Models</h3><p>Reality Wins: Physical AI and the Post-LLM Economy</p></article>
+<article class="book"><div class="vol"><img width="640" height="927" src="./assets/img/ai-iq.jpg" alt="Cover of AI iQ for a Human-Focused Future, by Dr. Seth Dobrin" loading="lazy"></div>
+<h3>AI iQ for a <span class="nb">Human-Focused</span> Future</h3><p>Routledge / CRC Press, 2024</p><p>Buy it from """ + " or ".join(
+        f'<a href="{esc(i["url"])}">{esc(i["detail"].split(" — ")[0])}</a>' for c in cats if c["name"] == "Book" for i in c["items"]) + """</p></article>
+</div></div></section>"""
+    head = step(3, "Media and publications", '<p>Dr.&nbsp;Seth Dobrin’s books, talks, interviews, and research, with a link to each one.</p>')
+    return inner(head, sec("On this page", f'<ul class="rows">{links}</ul>'), books, *out), total
 
 
-MEDIA_BODY = _media_body()
-
-
-def _case_studies():
-    """Render the Case Studies page from the verified data/case-studies.json.
-
-    These are REAL, primary-source AI deployments across enterprises and
-    governments — each card links to the vendor customer-story or official
-    government source it was drawn from. Qantm AI curates and verifies this
-    briefing; it does not claim to have delivered these engagements. The
-    provenance gate (data/verify_case_studies.py) guarantees every entry has a
-    real source and no placeholder data.
-    """
-    import subprocess
-    import sys as _sys
-    gate = subprocess.run([_sys.executable, "data/verify_case_studies.py"])
-    if gate.returncode != 0:
-        raise SystemExit("case-studies provenance gate FAILED — refusing to build stale/fake data")
-    items = _json.load(open("data/case-studies.json", encoding="utf-8"))
-    # Newest first, then by client name.
-    items = sorted(items, key=lambda e: (-int(e.get("projectYear", 0)), str(e.get("client", "")).lower()))
-
-    # Sector chips (single filter dimension), most common first.
-    from collections import Counter
+# ---------- Case studies: every entry comes from data/case-studies.json ----------
+def build_cases():
+    if subprocess.run([sys.executable, "data/verify_case_studies.py"]).returncode:
+        raise SystemExit("case-studies provenance gate FAILED: refusing to build unsourced data")
+    items = sorted(json.load(open("data/case-studies.json", encoding="utf-8")),
+                   key=lambda e: (-int(e["projectYear"]), e["client"].lower()))
+    n, gov = len(items), sum(e["org_type"] == "government" for e in items)
     counts = Counter(e["sector"] for e in items)
-    sectors = [s for s, _ in counts.most_common()]
-
-    def esc(s):
-        return _html.escape(str(s))
-
-    n = len(items)
-    n_gov = sum(1 for e in items if e.get("org_type") == "government")
-    n_ent = n - n_gov
-    lede = (
-        '<p class="lede" style="margin-top:2.2rem">How the world’s largest enterprises and '
-        'governments are putting AI to work — and the results they report. A curated, '
-        f'continuously verified briefing of {n} real deployments ({n_ent} enterprise, {n_gov} '
-        'government). Every case links to its primary source.</p>'
-    )
-
-    chips = [f'<button class="cs-chip is-on" data-filter="all" aria-pressed="true">All <span>{n}</span></button>']
-    for s in sectors:
-        chips.append(f'<button class="cs-chip" data-filter="{esc(s)}" aria-pressed="false">'
-                     f'{esc(s)} <span>{counts[s]}</span></button>')
-    filter_bar = f'<div class="cs-filters" role="group" aria-label="Filter by sector" hidden>{"".join(chips)}</div>'
-
-    cards = []
+    chips = f'<button type="button" aria-pressed="true" data-s="">All {n}</button>' + "".join(
+        f'<button type="button" aria-pressed="false" data-s="{esc(s)}">{esc(s)} {c}</button>' for s, c in counts.most_common())
+    li = []
     for e in items:
-        gov = e.get("org_type") == "government"
-        badge = ('<span class="cs-badge cs-gov">Government</span>' if gov
-                 else '<span class="cs-badge cs-ent">Enterprise</span>')
-        year = f' <span class="cs-year">&middot; {esc(e["projectYear"])}</span>'
-        country = f'<span class="cs-country">{esc(e["country"])}</span>' if e.get("country") else ""
-        metric = f'<p class="cs-metric">{esc(e["metric"])}</p>' if e.get("metric") else ""
-        quote = f'<blockquote class="cs-quote">{esc(e["quote"])}</blockquote>' if e.get("quote") else ""
-        techs = "".join(f'<li>{esc(t)}</li>' for t in (e.get("technologies") or []))
-        techs = f'<ul class="cs-tech" aria-label="Technologies">{techs}</ul>' if techs else ""
-        vendor = f' &middot; {esc(e["vendor"])}' if e.get("vendor") else ""
-        url = _html.escape(str(e["referenceUrl"]), quote=True)
-        cards.append(
-            f'<article class="cs-card" data-sector="{esc(e["sector"])}">'
-            f'<div class="cs-top">{badge}<span class="cs-sector">{esc(e["sector"])}</span>{country}</div>'
-            f'<h3 class="cs-client">{esc(e["client"])}{year}</h3>'
-            f'<p class="cs-name">{esc(e["title"])}</p>'
-            f'{metric}'
-            f'<dl class="cs-dl">'
-            f'<dt>Challenge</dt><dd>{esc(e["challenge"])}</dd>'
-            f'<dt>Solution</dt><dd>{esc(e["solution"])}</dd>'
-            f'<dt>Results</dt><dd>{esc(e["results"])}</dd>'
-            f'</dl>'
-            f'{quote}'
-            f'{techs}'
-            f'<p class="cs-src">Source: <a href="{url}" target="_blank" rel="noopener nofollow">'
-            f'{esc(e["sourceName"])}{vendor} ↗</a></p>'
-            f'</article>'
-        )
-
-    script = (
-        '<script>(function(){var f=document.querySelector(".cs-filters");if(!f)return;'
-        'f.hidden=false;var cards=[].slice.call(document.querySelectorAll(".cs-card"));'
-        'f.addEventListener("click",function(ev){var b=ev.target.closest(".cs-chip");if(!b)return;'
-        'var q=b.getAttribute("data-filter");'
-        '[].forEach.call(f.querySelectorAll(".cs-chip"),function(c){var on=c===b;'
-        'c.classList.toggle("is-on",on);c.setAttribute("aria-pressed",on?"true":"false");});'
-        'cards.forEach(function(c){c.hidden=(q!=="all"&&c.getAttribute("data-sector")!==q);});});})();</script>'
-    )
-    disclosure = (
-        '<p class="cs-note">Qantm AI curates and independently verifies these case studies from '
-        'primary sources; we do not claim to have delivered these specific engagements. '
-        'Every entry links to its original source and is re-checked on each site build.</p>'
-        f'<div class="cta-row"><a class="btn pri" href="./contact">Talk to Qantm AI about your AI initiative</a></div>'
-    )
-    body = f'{lede}{filter_bar}<h2 class="sr">Verified deployments</h2><div class="cs-grid">{"".join(cards)}</div>{disclosure}{script}'
-
-    # SEO: an ItemList of the case studies, each a CreativeWork citing its source.
-    item_list = {
-        "@context": "https://schema.org", "@type": "ItemList",
-        "name": "Enterprise & Government AI Case Studies",
-        "numberOfItems": n,
-        "itemListElement": [
-            {"@type": "ListItem", "position": i + 1, "item": {
-                "@type": "CreativeWork", "name": e["title"], "url": e["referenceUrl"],
-                "about": {"@type": "Organization", "name": e["client"]},
-                "isBasedOn": e["referenceUrl"], "publisher": {"@type": "Organization", "name": e["sourceName"]}}}
-            for i, e in enumerate(items)
-        ],
-    }
-    collection = {"@context": "https://schema.org", "@type": "CollectionPage",
-                  "name": "AI Case Studies — Enterprise & Government", "url": f"{SITE}/case-studies"}
-    return body, [collection, item_list], n, n_ent, n_gov
+        fig = f'<p class="fig">{esc(plain(e["metric"]))}</p>' if e.get("metric") else ""
+        quote = f'<p class="quote">“{esc(e["quote"].strip("“”"))}”</p>' if e.get("quote") else ""
+        where = ", ".join(esc(x) for x in (e["sector"], e.get("country"), e["projectYear"]) if x)
+        li.append(f'<li data-s="{esc(e["sector"])}"><details><summary><h3>{esc(plain(e["client"]))}</h3><p>{esc(plain(e["title"]))}</p>{fig}</summary>'
+                  f'<p><strong>Challenge.</strong> {esc(plain(e["challenge"]))}</p><p><strong>Solution.</strong> {esc(plain(e["solution"]))}</p>'
+                  f'<p><strong>Results.</strong> {esc(plain(e["results"]))}</p>{quote}'
+                  f'<p>{where}. Source: <a href="{esc(e["referenceUrl"])}">{esc(plain(e["sourceName"]))}</a></p></details></li>')
+    ld = {"mainEntity": {"@type": "ItemList", "name": "Enterprise and government AI case studies", "numberOfItems": n, "itemListElement": [
+        {"@type": "ListItem", "position": i + 1, "item": {"@type": "CreativeWork", "name": e["title"], "url": e["referenceUrl"],
+         "about": {"@type": "Organization", "name": e["client"]}, "publisher": {"@type": "Organization", "name": e["sourceName"]}}}
+        for i, e in enumerate(items)]}}
+    body = inner(
+        step(4, "How others put AI to work", f'<p>{n} public AI deployments, {n - gov} from companies and {gov} from governments, with the results they report. Each one links to its primary source.</p>'
+             '<p>We chose these as a reference. They aren’t Qantm AI engagements.</p>'),
+        sec("Case studies", f'<div class="tabs" id="sectors" role="group" aria-label="Filter by sector">{chips}</div><ul class="rows" id="cases">{"".join(li)}</ul>',
+            '<p class="say">Open any one for the details.</p>'),
+        sec("Working on something similar?", f'<p>Tell us where it stands.</p><div class="acts">{BOOK}{CONTACT}</div>'))
+    return body, ld, n
 
 
-CASE_BODY, CASE_LD, CS_N, CS_ENT, CS_GOV = _case_studies()
+media, MEDIA_N = build_media()
+cases, CASES_LD, CASES_N = build_cases()
 
-
+# file: (path, title, description, body, schema type, extra schema)
 pages = {
-    "index.html": ("/", "Qantm AI — AI Strategy, Governance & Implementation Consulting",
-        "AI consulting led by Dr. Seth Dobrin: AI iQ™ readiness assessments, governance and ethics alignment, executive education, and GenAI/ML implementation.",
-        ("Turn AI ambition into governed, in-production results.", True), home_body,
-        [{"@context": "https://schema.org", "@type": "WebSite", "name": "Qantm AI", "url": SITE}]),
-    "services.html": ("/services", "AI Advisory Services — Strategy, Implementation, Training | Qantm AI",
-        "AI strategy consulting, implementation support (vendor selection, architecture, change management), and AI training for executives and technical teams.",
-        ("Comprehensive AI Advisory Services", True), services_body, None),
-    "case-studies.html": ("/case-studies", "AI Case Studies — How Enterprises & Governments Use AI | Qantm AI",
-        "A curated, source-verified briefing of how leading enterprises and governments deploy AI — real-world case studies and the measurable results they report.",
-        ("Case Studies", True), CASE_BODY, CASE_LD),
-    "about.html": ("/about", "About Qantm AI — Dr. Seth Dobrin & Team | Austin, TX",
-        "Qantm AI democratizes AI for businesses of all sizes. Led by Dr. Seth Dobrin (CEO & AI Strategist, 15+ years) and Tabitha Rudd (COO). Based in Austin, TX.",
-        ("Leading the AI Revolution in Business", True), about_body,
-        [{"@context": "https://schema.org", "@type": "AboutPage", "name": "About Qantm AI", "url": f"{SITE}/about"}]),
-    "contact.html": ("/contact", "Contact Qantm AI — AI Consulting in Austin, TX",
-        "Talk to Qantm AI about AI strategy, governance, or implementation. Email info@qantm.ai · Monday–Friday, 9:00 AM–5:00 PM CST.",
-        ("Get In Touch", True), contact_body,
-        [{"@context": "https://schema.org", "@type": "ContactPage", "name": "Contact Qantm AI", "url": f"{SITE}/contact"}]),
-    "media.html": ("/media", "Media, Publications & Speaking \u2014 Dr. Seth Dobrin | Qantm AI",
-        "Dr. Seth Dobrin\u2019s media catalog: the AI iQ book, 60+ podcasts and keynotes, TV appearances, peer-reviewed publications, and speaking engagements.",
-        ("Media, Publications & Speaking", True), MEDIA_BODY,
-        [{"@context": "https://schema.org", "@type": "CollectionPage", "name": "Qantm AI Media & Publications", "url": f"{SITE}/media"}]),
-    "404.html": ("/404", "Page not found — Qantm AI",
-        "That page doesn't exist on qantm.ai. Browse AI strategy, governance, and implementation consulting from Qantm AI in Austin, TX.",
-        ("Page not found", True), nf_body, None, True),
+    "index.html": ("/", "Qantm AI | AI Strategy, Governance, and Implementation",
+                   "Qantm AI advises companies and governments on AI strategy, governance, and implementation. Led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer.", home),
+    "services.html": ("/services", "AI Advisory Services | Qantm AI",
+                      "AI readiness assessment, strategy, governance, executive education, and implementation for companies and governments. See which one to start with.", services),
+    "world-models.html": ("/world-models", "World Models for Business: Where They Fit | Qantm AI",
+                          "See what a world model could do for your business. Try a live example, check if your problem fits, and get 6 questions to ask any vendor.", world, "WebPage",
+                          {"about": {"@type": "Thing", "name": "World model (artificial intelligence)"}, "citation": [LD_DRIFT, LD_ARYA]}),
+    "safety-kernel.html": ("/safety-kernel", "AI Safety Kernel: A Guide for Leaders | Qantm AI",
+                           "An AI safety kernel must approve each action an AI agent takes. Check your own AI against 4 rules and see what it takes to put one in.", kernel, "WebPage",
+                           {"about": {"@type": "Thing", "name": "AI safety kernel"}, "citation": [LD_KERNEL]}),
+    "case-studies.html": ("/case-studies", "AI Case Studies: Companies and Governments | Qantm AI",
+                          f"{CASES_N} public AI deployments by companies and governments, with the results they report. Every case study links to its primary source.", cases, "CollectionPage", CASES_LD),
+    "media.html": ("/media", "Dr. Seth Dobrin: Books, Talks, and Media | Qantm AI",
+                   "Books, talks, podcasts, TV interviews, articles, and research by Dr. Seth Dobrin, founder of Qantm AI, with a link to each one.", media, "CollectionPage"),
+    "about.html": ("/about", "About Qantm AI | Dr. Seth Dobrin and Team",
+                   "Qantm AI is an AI advisory firm founded in 2022 by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Meet the team and see how we work.", about, "AboutPage"),
+    "contact.html": ("/contact", "Contact Qantm AI | Book a 30-Minute Call",
+                     "Book a 30-minute AI readiness call with Qantm AI, or email info@qantm.ai. Monday to Friday, 9:00 AM to 5:00 PM Central.", contact, "ContactPage"),
+    "404.html": ("/404", "Page Not Found | Qantm AI", "That page isn’t on qantm.ai. Use the menu to find what you need.", not_found, "WebPage", None, True),
 }
 
 for fname, spec in pages.items():
-    path, title, desc, h1, body = spec[0], spec[1], spec[2], spec[3], spec[4]
-    extra = spec[5] if len(spec) > 5 else None
-    noindex = spec[6] if len(spec) > 6 else False
-    assert len(title) <= 70, f"{fname} title {len(title)}"
-    assert 25 <= len(desc) <= 160, f"{fname} desc {len(desc)}"
-    open(fname, "w").write(page(path, title, desc, h1, body, extra, noindex))
-    print(f"wrote {fname}  (title {len(title)}, desc {len(desc)})")
+    assert len(spec[1]) <= 65, f"{fname} title {len(spec[1])}"
+    assert 25 <= len(spec[2]) <= 160, f"{fname} description {len(spec[2])}"
+    out = page(*spec)
+    bare = re.sub(r"<p class=\"quote\">.*?</p>|<script.*?</script>", "", out, flags=re.S)
+    assert "—" not in bare, f"{fname}: em dash near {bare[max(0, bare.find('—') - 60):][:120]!r}"
+    open(fname, "w", encoding="utf-8").write(out)
 
-# sitemap — bump SITEMAP_LASTMOD on any significant content change (kept a
-# constant, not a live date, so the CI drift check stays deterministic)
-SITEMAP_LASTMOD = "2026-07-20"
-urls = "\n".join(
-    f'  <url><loc>{SITE}{p}</loc><lastmod>{SITEMAP_LASTMOD}</lastmod></url>'
-    for p in ["/", "/services", "/case-studies", "/media", "/about", "/contact"])
+public = [s for f, s in pages.items() if f != "404.html"]
 open("sitemap.xml", "w").write(
-    f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}\n</urlset>\n')
-print("wrote sitemap.xml")
+    '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+    + "\n".join(f"  <url><loc>{SITE}{s[0]}</loc><lastmod>{UPDATED}</lastmod></url>" for s in public) + "\n</urlset>\n")
+open("llms.txt", "w", encoding="utf-8").write(f"""# Qantm AI
+
+> Qantm AI is an AI advisory firm for companies and governments, founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Tabitha Rudd is COO.
+
+Services, under the AI iQ™ name: readiness assessment, strategy development, governance and ethics alignment, executive education, GenAI capability tuning, and GenAI/ML implementation.
+
+Dr. Dobrin is also CEO and co-founder of hevelius, formerly ARYA Labs, a separate company. hevelius develops the safety kernel and the physics-based world models described on this site. Qantm AI is the advisory firm.
+
+## Pages
+
+""" + "\n".join(f"- [{s[1].split(' | ')[0]}]({SITE}{s[0]}): {s[2]}" for s in public) + f"""
+
+## Contact
+
+{EMAIL}. 5900 Balcones Dr Ste 100, Austin, TX 78731. Monday to Friday, 9:00 AM to 5:00 PM Central.
+
+## Elsewhere
+
+- [0penRX](https://0penrx.org): Qantm AI’s free prescription price site
+- [Dr. Seth Dobrin]({SETH})
+- [hevelius]({HEV})
+- [LinkedIn](https://www.linkedin.com/company/qantm-ai/)
+- [Silicon Sands News](https://siliconsandstudio.substack.com/)
+- [GitHub](https://github.com/QANTMAI)
+""")
+print(f"wrote {len(pages)} pages, sitemap.xml, llms.txt ({CASES_N} case studies, {MEDIA_N} media entries)")
