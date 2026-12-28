@@ -589,7 +589,7 @@ section, .offers > li { scroll-margin-top: 96px; }
 .hero .step { position: relative; }
 .hero .step .wrap > div { position: relative; z-index: 1; }
 #flow {
-  --m: radial-gradient(ellipse 40% 36% at 22% 40%, #0003 55%, #000), linear-gradient(#000 78%, #0000);
+  --m: radial-gradient(ellipse 40% 36% at 22% 40%, #0003 55%, #000), linear-gradient(#000 76%, #0000 93%);
   position: absolute;
   top: 0;
   left: 0;
