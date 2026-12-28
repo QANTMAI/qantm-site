@@ -145,8 +145,9 @@ def page(path, title, desc, main, kind="WebPage", extra=None, noindex=False):
 
 
 # ---------- Building blocks ----------
-def step(n, h, body, tag="h1"):
-    return f'<div class="step" data-n="{n}"><div class="wrap"><div><{tag}>{h}</{tag}>\n{body}</div></div></div>'
+def step(n, h, body, tag="h1", extra=""):
+    at = f' data-n="{n}"' if n else ""
+    return f'<div class="step"{at}><div class="wrap"><div><{tag}>{h}</{tag}>\n{body}</div>{extra}</div></div>'
 
 
 def sec(h, body, left="", sid=""):
@@ -182,6 +183,8 @@ def check(items, say, strict=False):
 BOOK = f'<a class="btn" href="{BOOK_CALL}">Book</a>'
 CONTACT = '<a class="btn line" href="./contact">Contact</a>'
 
+FLOW = ('<canvas id="flow" role="img" aria-label="Animation of an AI workflow. A request is planned, then split between research, analysis, and drafting. '
+        'The results are checked, approved by a person, and put into production. Work that fails the check is sent back."></canvas>')
 GATE = ('<canvas id="gate" role="img" aria-label="Animation of actions flowing to a checkpoint. '
         'Approved actions pass. Unapproved ones are stopped."></canvas>')
 TRY = '<button class="btn line" id="try" type="button">Try to sneak one past</button><span class="bad" id="tried" role="status"></span>'
@@ -255,9 +258,9 @@ CLIENTS = ["Government", "Telecommunications", "Biotech and life sciences", "Sof
 
 
 # ---------- Home ----------
-home = f"""<div class="story">
-{step(3, "Turn AI ambition into governed, <span class=\"nb\">in-production</span> results.", f'''<p class="say">Qantm AI helps companies and governments move AI from pilot to production, with controls that keep it accountable. Led by Dr.&nbsp;Seth Dobrin, IBM’s first Global Chief AI Officer.</p>
-<div class="acts">{BOOK}{more("./services", "our services")}</div>''')}
+home = f"""<div class="story hero">
+{step(0, "Turn AI ambition into governed, <span class=\"nb\">in-production</span> results.", f'''<p class="say">Qantm AI helps companies and governments move AI from pilot to production, with controls that keep it accountable. Led by Dr.&nbsp;Seth Dobrin, IBM’s first Global Chief AI Officer.</p>
+<div class="acts">{BOOK}{more("./services", "our services")}</div>''', extra=FLOW)}
 </div>
 <div class="after">
 {wide("6 ways we help.", "AI projects stall between the demo and daily use. Each AI iQ™ service fixes 1 part of that. Governance runs through all 6.", cards(), "offerings")}

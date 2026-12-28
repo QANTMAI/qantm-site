@@ -1,4 +1,4 @@
-import {startField} from './field.js';import {startGate} from './gate.js';import {startRoom} from './room.js';
+import {startField} from './field.js';import {startGate} from './gate.js';import {startRoom} from './room.js';import {startFlow} from './flow.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],secs=$$('.step,.sec'),bodies=secs.map(e=>e.firstElementChild);
 const fade=(x,a,b)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
 // The one transition, the same as on drsethdobrin.com: each section, text and graphic together, fades in as it rises and out as it leaves.
@@ -6,6 +6,7 @@ const at=()=>secs.map((e,i)=>{const b=e.getBoundingClientRect(),H=innerHeight;re
 const flow=()=>at().forEach(s=>bodies[s.n].style.opacity=s.a.toFixed(3));
 const getS=()=>at().filter(s=>s.a>.004&&secs[s.n].dataset.n).map(s=>({...s,n:+secs[s.n].dataset.n}));
 if($('#field'))startField($('#field'),getS).then(ok=>{if(!ok)throw 0}).catch(()=>document.documentElement.classList.add('nogl'));
+if($('#flow'))startFlow($('#flow'));
 if($('#gate'))startGate($('#gate'),$('#try'),$('#tried'));
 if($('#room'))startRoom($('#room'),$$('#what-if button'),{temp:$('#temp'),time:$('#time')});
 // self check: 1 line of advice for each count

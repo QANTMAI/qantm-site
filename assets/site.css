@@ -585,6 +585,9 @@ section, .offers > li { scroll-margin-top: 96px; }
 .offers h4 { margin: 0; color: var(--soft); font-size: var(--fs-small); font-weight: 400; }
 .ticks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); margin-top: var(--s1); font-size: var(--fs-text); }
 
+/* Home opening: the live workflow */
+#flow { width: 100%; height: var(--stage); }
+
 /* Client types */
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin-top: var(--under-text); font-size: var(--fs-text); font-weight: 500; }
 .names li { padding-top: var(--s2); border-top: 1px solid var(--line); }
@@ -694,6 +697,8 @@ details h3 { display: inline; }
   .page nav .me, .past nav .me, .page.past nav .me { display: none; }
   nav { gap: var(--s1); }
   .home .step .wrap { padding-block: 48vh 7vh; }
+  .home .hero .step .wrap { padding-top: calc(84px + 1.6 * var(--fs-menu)); align-content: center; gap: var(--s2); }
+  #flow { order: -1; height: min(46vh, 96vw); }
   .logo { top: calc(46px + 1.6 * var(--fs-menu)); left: var(--pad); }
   .front .step .wrap { padding-top: calc(114px + 1.6 * var(--fs-menu)); }
   .team > li { grid-template-columns: 72px minmax(0, 1fr); }
