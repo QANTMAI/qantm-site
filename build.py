@@ -183,8 +183,8 @@ def check(items, say, strict=False):
 BOOK = f'<a class="btn" href="{BOOK_CALL}">Book</a>'
 CONTACT = '<a class="btn line" href="./contact">Contact</a>'
 
-FLOW = ('<canvas id="flow" role="img" aria-label="Animation of an AI workflow. A request is planned, then split between research, analysis, and drafting. '
-        'The results are checked, approved by a person, and put into production. Work that fails the check is sent back."></canvas>')
+FLOW = ('<canvas id="flow" role="img" aria-label="Animation: hundreds of tangled threads of light wind through a large ring and leave in even lanes. '
+        'A few orange threads stop at the ring."></canvas>')
 GATE = ('<canvas id="gate" role="img" aria-label="Animation of actions flowing to a checkpoint. '
         'Approved actions pass. Unapproved ones are stopped."></canvas>')
 TRY = '<button class="btn line" id="try" type="button">Try to sneak one past</button><span class="bad" id="tried" role="status"></span>'
