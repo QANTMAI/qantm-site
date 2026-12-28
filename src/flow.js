@@ -80,11 +80,11 @@ export function startFlow(cv){
   const pS=mk(SKIN,PF),pT=mk(SKIN,LF),pR=mk(REC,LF),pG=mk(SIG,PF),pL=mk(RL,LF),pN=mk(RP,PF),pC=mk(CORE,LF),pA=mk(AL,LF),pV=mk(AP,PF),pH=mk(GV,GF);
   let w,h,d,on=true,last=0,clock=40,X,Y,Z;
   const size=()=>{d=Math.min(2,devicePixelRatio||1);w=cv.clientWidth;h=cv.clientHeight;cv.width=w*d;cv.height=h*d};
-  // Where it sits: to the right of the words, with the answer passing under the buttons. Upright screens: above the words.
-  const tall=matchMedia('(max-width:51.25em),(max-aspect-ratio:21/20)'),words=cv.parentElement.firstElementChild;
-  const place=()=>{size();if(tall.matches){Z=Math.min(w*.66,h*.56);X=w*.6;Y=h*.47;return}
-    const a=cv.getBoundingClientRect(),b=words.getBoundingClientRect(),H=Math.min(h,innerHeight);Z=Math.min(H*.76,(w-(b.right-a.left))/1.28);X=w-.6*Z;Y=Math.max(H*.5,b.bottom-a.top+100-.62*Z)};
-  const paint=()=>{const at=(px,py,z)=>{const q=(4.4-z)/2.6/Z;return[(px-X)*q,(Y-py)*q,z]},low=tall.matches,near=[...at(low?w*.07:w*.13,low?Y+Z*.66:Y+Z*.675,.35),low?.2:.215],far=[...at(low?w*.1:w*.47,low?Y-Z*.62:Y-Z*.7,-1.6),.24],back=[...at(w*1.0,Y-Z*.72,-1.2),.3];
+  // Where it sits: a close-up that runs off the right edge, with the answer passing under the buttons. Upright screens: above the words.
+  const tall=matchMedia('(max-width:51.25em),(max-aspect-ratio:21/20)'),words=cv.parentElement.firstElementChild;let B,A;
+  const place=()=>{size();if(tall.matches){Z=Math.min(w*1.02,h*.86);X=w-.16*Z;Y=h*.45;return}
+    const a=cv.getBoundingClientRect(),b=words.getBoundingClientRect(),H=Math.min(h,innerHeight);A=b.top-a.top;B=b.bottom-a.top;Z=Math.min(H*1.12,(w-(b.right-a.left))/.74);X=w-.12*Z;Y=Math.max(H*.52,B-.24*Z)};
+  const paint=()=>{const at=(px,py,z)=>{const q=(4.4-z)/2.6/Z;return[(px-X)*q,(Y-py)*q,z]},low=tall.matches,near=low?[...at(w*.13,Y+Z*.43,.35),.12]:[...at(w*.3,Math.max(B+.12*Z,Y+Z*.4),.35),.12],far=[...at(w*.4,Math.min(Y-Z*.39,A-.11*Z),-1.4),.13],back=low?[...at(w*.1,Y,-1.4),.12]:[...at(w*.06,Y+Z*.5,-1.6),.3];
     gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
     const go=(q,v,K,Q)=>{gl.useProgram(q.p);gl.uniform1f(q.T,clock);gl.uniform4f(q.V,X/w*2-1,1-Y/h*2,Z,0);gl.uniform2f(q.R,w,h);gl.uniform4f(q.K,...K);gl.uniform3f(q.Q,...Q);q.D&&gl.uniform1f(q.D,d);gl.bindVertexArray(v)},M=[0,0,0,1],O=[1,1,1];
     for(const[c,b]of low?[[back,.5],[near,1]]:[[far,.4],[back,.5],[near,1]]){go(pH,quad,c,[1,b,0]);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);go(pS,mid,c,[.95,b*.8,0]);gl.drawArrays(gl.POINTS,0,nN*2);go(pT,mid,c,[1,b*.35,0]);gl.drawArrays(gl.LINES,0,nN*2);
