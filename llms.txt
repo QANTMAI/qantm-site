@@ -1,6 +1,6 @@
 # Qantm AI
 
-> Qantm AI is an AI advisory firm for companies and governments, founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Tabitha Rudd is COO.
+> Qantm AI is an AI advisory firm for companies and governments, founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Tabitha Rudd is Co-Founder and Director of Operations.
 
 Services, under the AI iQ™ name: readiness assessment, strategy development, governance and ethics alignment, executive education, GenAI capability tuning, and GenAI/ML implementation.
 

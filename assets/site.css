@@ -704,6 +704,11 @@ details h3 { display: inline; }
 .team > li { display: grid !important; grid-template-columns: 88px minmax(0, 1fr); gap: 0 var(--s3) !important; align-items: center; }
 .team img { width: 88px; height: 88px; border-radius: 50%; object-fit: cover; }
 .team > li > * + * { margin: 0 !important; }
+.team > li:has(.sites) { align-items: start; }
+.team h4 { margin: var(--s3) 0 var(--s1); color: var(--text); font-size: var(--fs-small); font-weight: 500; }
+.sites { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13em), 1fr)); gap: var(--s2) var(--s3); margin: 0; padding: 0; list-style: none; }
+.sites a { display: block; padding: .25em 0; }
+.sites span:not(.zero) { display: block; color: var(--soft); font-size: var(--fs-small); }
 
 .books .book h3 { margin-top: 0; }
 

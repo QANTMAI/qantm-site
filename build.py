@@ -50,7 +50,7 @@ ORG = {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Qantm A
                    "addressRegion": "TX", "postalCode": "78731", "addressCountry": "US"},
        "contactPoint": {"@type": "ContactPoint", "email": EMAIL, "contactType": "sales", "availableLanguage": "English"},
        "founder": {"@id": f"{SITE}/#seth-dobrin"},
-       "employee": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "name": "Tabitha Rudd", "jobTitle": "COO"}],
+       "employee": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "name": "Tabitha Rudd", "jobTitle": "Co-Founder and Director of Operations"}],
        "brand": {"@type": "Brand", "name": "0penRX", "url": "https://0penrx.org"},
        "knowsAbout": ["AI strategy", "AI governance", "AI readiness", "AI safety", "World models", "AI implementation"],
        "areaServed": "Worldwide",
@@ -452,15 +452,33 @@ world = inner(
 # ---------- About ----------
 TEAM = [
     ("team-seth", "Dr. Seth Dobrin", "Founder and CEO. IBM’s first Global Chief AI Officer, with more than 15 years in AI and business. Also CEO and co-founder of hevelius."),
-    ("team-rudd", "Tabitha Rudd", "COO. Business operations, marketing, sales operations, and partnerships."),
+    ("team-rudd", "Tabitha Rudd", "Co-Founder &amp; Director of Operations. Business operations, marketing, sales operations, and partnerships."),
     ("team-gigi", "Gigi Frenchie", "CSO. Cookie breach and toy phishing expert. Specializes in package delivery safety protocols and team crisis management."),
     ("team-dot", "Dot LeBot", "MDL. Helps with development, implementation, and management."),
 ]
+# Websites Tabitha Rudd developed, shown under the bio. The DARK MODE companies are fictional, and the label says so.
+SITES = [
+    ("Websites Tabitha developed", [
+        ("https://0penrx.org", '<span class="zero">0</span>penRX', "Prescription prices without insurance"),
+        ("https://drsethdobrin.com", "Dr. Seth Dobrin", "AI world models expert, speaker, and author"),
+        ("https://www.darkmodetv.com", "DARK MODE", "Original TV series by Tabitha Rudd"),
+    ]),
+    ("Fictional companies from DARK MODE", [
+        ("https://storstaples.com", "STÓR", "The store"),
+        ("https://www.globaldispatch.live", "The Global Dispatch", "The newspaper"),
+        ("https://aliuslabs.com", "ALIUS", "The tech company"),
+        ("https://deficonvention.com", "DEFI Convention", "The conference"),
+        ("https://people-food.com", "PEOPLE FOOD", "The food brand"),
+    ]),
+]
+sites = "".join(
+    f'<h4>{t}</h4><ul class="sites">' + "".join(f'<li><a href="{u}">{n}</a><span>{d}</span></li>' for u, n, d in ls) + "</ul>"
+    for t, ls in SITES)
 about = inner(
     step(3, "About Qantm AI", f'''<p>Qantm AI is an AI advisory firm. Dr.&nbsp;Seth Dobrin founded it in 2022, after serving as IBM’s first Global Chief AI Officer. We help businesses of every size, and governments, get AI into daily use and keep it accountable.</p>
 <div class="acts"><a class="btn line" href="{SETH}" aria-label="More Information about Dr. Dobrin">More Information</a></div>'''),
     sec("The team", '<ul class="rows team">' + "".join(
-        f'<li><img src="./assets/img/{i}.jpg" alt="Portrait of {n}" width="150" height="150" loading="lazy"><div><h3>{n}</h3><p>{d}</p></div></li>' for i, n, d in TEAM) + "</ul>"),
+        f'<li><img src="./assets/img/{i}.jpg" alt="Portrait of {n}" width="150" height="150" loading="lazy"><div><h3>{n}</h3><p>{d}</p>{sites if i == "team-rudd" else ""}</div></li>' for i, n, d in TEAM) + "</ul>"),
     sec("How we work", rows([
         ("We start with the business", "The question is what the organization needs to do better. AI comes second."),
         ("Governance from day 1", "Ethics and data privacy are part of the plan from the start."),
@@ -598,7 +616,7 @@ open("sitemap.xml", "w").write(
     + "\n".join(f"  <url><loc>{SITE}{s[0]}</loc><lastmod>{UPDATED}</lastmod></url>" for s in public) + "\n</urlset>\n")
 open("llms.txt", "w", encoding="utf-8").write(f"""# Qantm AI
 
-> Qantm AI is an AI advisory firm for companies and governments, founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Tabitha Rudd is COO.
+> Qantm AI is an AI advisory firm for companies and governments, founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Tabitha Rudd is Co-Founder and Director of Operations.
 
 Services, under the AI iQ™ name: readiness assessment, strategy development, governance and ethics alignment, executive education, GenAI capability tuning, and GenAI/ML implementation.
 
