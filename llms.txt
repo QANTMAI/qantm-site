@@ -9,7 +9,7 @@ Dr. Dobrin is also CEO and co-founder of hevelius, formerly ARYA Labs, a separat
 ## Pages
 
 - [Qantm AI](https://qantm.ai/): Qantm AI advises companies and governments on AI strategy, governance, and implementation. Led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer.
-- [AI Advisory Services](https://qantm.ai/services): AI readiness assessment, strategy, governance, executive education, and implementation for companies and governments. See which one to start with.
+- [AI Strategy and Governance Consulting](https://qantm.ai/services): AI readiness assessment, strategy, governance, executive education, and implementation for companies and governments. See which one to start with.
 - [World Models for Business: Where They Fit](https://qantm.ai/world-models): See what a world model could do for your business. Try a live example, check if your problem fits, and get 6 questions to ask any vendor.
 - [AI Safety Kernel: A Guide for Leaders](https://qantm.ai/safety-kernel): An AI safety kernel must approve each action an AI agent takes. Check your own AI against 4 rules and see what it takes to put one in.
 - [AI Case Studies: Companies and Governments](https://qantm.ai/case-studies): 36 public AI deployments by companies and governments, with the results they report. Every case study links to its primary source.

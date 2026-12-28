@@ -45,7 +45,9 @@ PERSON = {"@type": "Person", "@id": f"{SITE}/#seth-dobrin", "name": "Seth Dobrin
 ORG = {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Qantm AI", "alternateName": "QANTM AI",
        "legalName": "Qantm AI, LLC", "url": SITE + "/", "logo": f"{SITE}/favicon.png",
        "description": "AI advisory firm for companies and governments: readiness, strategy, governance, executive education, and implementation.",
-       "email": EMAIL,
+       "email": EMAIL, "foundingDate": "2022",
+       "address": {"@type": "PostalAddress", "streetAddress": "5900 Balcones Dr Ste 100", "addressLocality": "Austin",
+                   "addressRegion": "TX", "postalCode": "78731", "addressCountry": "US"},
        "contactPoint": {"@type": "ContactPoint", "email": EMAIL, "contactType": "sales", "availableLanguage": "English"},
        "founder": {"@id": f"{SITE}/#seth-dobrin"},
        "employee": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "name": "Tabitha Rudd", "jobTitle": "COO"}],
@@ -64,6 +66,13 @@ def paper(url, title, date):
 LD_KERNEL = paper(P_KERNEL, "The Unfireable Safety Kernel: Execution-Time AI Alignment for AI Agents and Other Escapable AI Systems", "2026-06-24")
 LD_DRIFT = paper(P_DRIFT, "Identifiability Without Gaussianity: Symbolic World Models and Near-Infinite Temporal Consistency", "2026-06-09")
 LD_ARYA = paper(P_ARYA, "ARYA: A Physics-Constrained Composable & Deterministic World Model Architecture", "2026-03-22")
+
+
+def guide(headline):
+    """Article data for the 2 guides. The firm is the author: no person is credited on the page."""
+    org = {"@id": f"{SITE}/#organization"}
+    return {"headline": headline, "image": f"{SITE}/assets/img/og.jpg", "datePublished": "2026-12-28",
+            "author": {"@type": "Organization", "name": "Qantm AI", "url": SITE + "/"}, "publisher": org}
 
 
 def esc(s):
@@ -229,6 +238,13 @@ OFFERINGS = [
      ["Vendor selection", "Integration planning", "Technical architecture", "Change management"],
      '<path d="M24 5l18 9-18 9-18-9zM6 24l18 9 18-9M6 34l18 9 18-9"/>'),
 ]
+
+
+SERVICES_LD = {"@type": "ItemList", "name": "AI iQ™ services", "itemListElement": [
+    {"@type": "ListItem", "position": k, "item": {
+        "@type": "Service", "@id": f"{SITE}/services#{i}", "url": f"{SITE}/services#{i}", "name": "AI iQ™ " + _html.unescape(n),
+        "description": what, "provider": {"@id": f"{SITE}/#organization"}, "areaServed": "Worldwide"}}
+    for k, (i, n, what, *_) in enumerate(OFFERINGS, 1)]}
 
 
 def icon(d):
@@ -548,14 +564,15 @@ cases, CASES_LD, CASES_N = build_cases()
 pages = {
     "index.html": ("/", "Qantm AI | AI Strategy, Governance, and Implementation",
                    "Qantm AI advises companies and governments on AI strategy, governance, and implementation. Led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer.", home),
-    "services.html": ("/services", "AI Advisory Services | Qantm AI",
-                      "AI readiness assessment, strategy, governance, executive education, and implementation for companies and governments. See which one to start with.", services),
+    "services.html": ("/services", "AI Strategy and Governance Consulting | Qantm AI",
+                      "AI readiness assessment, strategy, governance, executive education, and implementation for companies and governments. See which one to start with.", services, "WebPage",
+                      {"mainEntity": SERVICES_LD}),
     "world-models.html": ("/world-models", "World Models for Business: Where They Fit | Qantm AI",
-                          "See what a world model could do for your business. Try a live example, check if your problem fits, and get 6 questions to ask any vendor.", world, "WebPage",
-                          {"about": {"@type": "Thing", "name": "World model (artificial intelligence)"}, "citation": [LD_DRIFT, LD_ARYA]}),
+                          "See what a world model could do for your business. Try a live example, check if your problem fits, and get 6 questions to ask any vendor.", world, ["WebPage", "Article"],
+                          {**guide("World Models for Business: Where They Fit"), "about": {"@type": "Thing", "name": "World model (artificial intelligence)"}, "citation": [LD_DRIFT, LD_ARYA]}),
     "safety-kernel.html": ("/safety-kernel", "AI Safety Kernel: A Guide for Leaders | Qantm AI",
-                           "An AI safety kernel must approve each action an AI agent takes. Check your own AI against 4 rules and see what it takes to put one in.", kernel, "WebPage",
-                           {"about": {"@type": "Thing", "name": "AI safety kernel"}, "citation": [LD_KERNEL]}),
+                           "An AI safety kernel must approve each action an AI agent takes. Check your own AI against 4 rules and see what it takes to put one in.", kernel, ["WebPage", "Article"],
+                           {**guide("AI Safety Kernel: A Guide for Leaders"), "about": {"@type": "Thing", "name": "AI safety kernel"}, "citation": [LD_KERNEL]}),
     "case-studies.html": ("/case-studies", "AI Case Studies: Companies and Governments | Qantm AI",
                           f"{CASES_N} public AI deployments by companies and governments, with the results they report. Every case study links to its primary source.", cases, "CollectionPage", CASES_LD),
     "media.html": ("/media", "Dr. Seth Dobrin: Books, Talks, and Media | Qantm AI",
