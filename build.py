@@ -20,6 +20,7 @@ UPDATED = "2026-12-28"  # bump on any real content change; a constant so the CI 
 EMAIL = "info@qantm.ai"
 BOOK_CALL = "https://calendar.app.google/fyVQVA7XUn4NtttM9"
 HEV = "https://heveliuslabs.com/"
+SAND = "https://siliconsand.ai/"
 SETH = "https://drsethdobrin.com/"
 P_KERNEL = "https://arxiv.org/abs/2606.26057"
 P_DRIFT = "https://arxiv.org/abs/2606.12471"
@@ -392,7 +393,7 @@ kernel = f"""<div class="front"><div class="step"><div class="wrap"><div><h1>Put
 <p>No. Your policy decides what’s allowed. The kernel enforces it.</p>
 <h3>Can we use it without buying anything?</h3>
 <p>The code is <a href="''' + KERNEL_CODE + '''">public on GitHub</a> under the Apache 2.0 license.</p>''')}
-{sec("Source", f'<ul class="rows"><li>Dobrin and Chmiel, <a href="{P_KERNEL}">The Unfireable Safety Kernel: Execution-Time AI Alignment for AI Agents and Other Escapable AI Systems</a>, arXiv, June 2026</li></ul><p>It’s a preprint: public, with no journal review listed.</p>')}
+{sec("Source", f'<ul class="rows"><li>Dobrin and Chmiel, <a href="{P_KERNEL}">The Unfireable Safety Kernel: Execution-Time AI Alignment for AI Agents and Other Escapable AI Systems</a>, arXiv, June 2026</li></ul><p>It’s a preprint: public, with no journal review listed. For every part of the design in detail, see <a href="{SAND}">siliconsand.ai</a>.</p>')}
 </div>"""
 
 # ---------- World models ----------
@@ -489,6 +490,7 @@ about = inner(
         (f'<a href="{HEV}">hevelius</a>', "Dr. Dobrin’s other company, formerly ARYA Labs. It builds world models on the laws of physics."),
         ('<a href="https://0penrx.org"><span class="zero">0</span>penRX</a>', "Our free prescription price site. It shows cash prices, with no account needed."),
         ('<a href="https://siliconsandstudio.substack.com/">Silicon Sands News</a>', "Dr. Dobrin’s newsletter on AI, deep tech, and responsible investment."),
+        (f'<a href="{SAND}">Silicon Sand</a>', "A research site on Dr. Dobrin’s AI safety kernel paper, with working demos."),
     ])),
 )
 
@@ -635,6 +637,7 @@ Dr. Dobrin is also CEO and co-founder of hevelius, formerly ARYA Labs, a separat
 - [0penRX](https://0penrx.org): Qantm AI’s free prescription price site
 - [Dr. Seth Dobrin]({SETH})
 - [hevelius]({HEV})
+- [Silicon Sand]({SAND}): the safety kernel paper explained in detail
 - [LinkedIn](https://www.linkedin.com/company/qantm-ai/)
 - [Silicon Sands News](https://siliconsandstudio.substack.com/)
 - [GitHub](https://github.com/QANTMAI)
