@@ -13,8 +13,8 @@ Dr. Dobrin is also CEO and co-founder of hevelius, formerly ARYA Labs, a separat
 - [World Models for Business: Where They Fit](https://qantm.ai/world-models): See what a world model could do for your business. Try a live example, check if your problem fits, and get 6 questions to ask any vendor.
 - [AI Safety Kernel: A Guide for Leaders](https://qantm.ai/safety-kernel): An AI safety kernel must approve each action an AI agent takes. Check your own AI against 4 rules and see what it takes to put one in.
 - [AI Case Studies: Companies and Governments](https://qantm.ai/case-studies): 36 public AI deployments by companies and governments, with the results they report. Every case study links to its primary source.
-- [Dr. Seth Dobrin: Books, Talks, and Media](https://qantm.ai/media): Books, talks, podcasts, TV interviews, articles, and research by Dr. Seth Dobrin, founder of Qantm AI, with a link to each one.
-- [About Qantm AI](https://qantm.ai/about): Qantm AI is an AI advisory firm founded in 2022 by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Meet the team and see how we work.
+- [Dr. Seth Dobrin: Books, Talks, and Media](https://qantm.ai/media): Books, talks, podcasts, TV interviews, articles, and research by Dr. Seth Dobrin, co-founder of Qantm AI, with a link to each one.
+- [About Qantm AI](https://qantm.ai/about): Qantm AI is an AI advisory firm founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Meet the team and see how we work.
 - [Contact Qantm AI](https://qantm.ai/contact): Book a 30-minute AI readiness call with Qantm AI, or email info@qantm.ai. Monday to Friday, 9:00 AM to 5:00 PM Central.
 
 ## Contact

@@ -39,8 +39,8 @@ NAV = [("Home", "/", True), ("Services", "/services", False), ("World models", "
        ("Media", "/media", False), ("About", "/about", False), ("Contact", "/contact", True)]
 
 PERSON = {"@type": "Person", "@id": f"{SITE}/#seth-dobrin", "name": "Seth Dobrin", "honorificPrefix": "Dr.",
-          "jobTitle": "Founder and CEO", "url": SETH,
-          "description": "Founder and CEO of Qantm AI, CEO and co-founder of hevelius, and IBM's first Global Chief AI Officer.",
+          "jobTitle": "Co-Founder and CEO", "url": SETH,
+          "description": "Co-Founder and CEO of Qantm AI, CEO and co-founder of hevelius, and IBM's first Global Chief AI Officer.",
           "sameAs": [SETH, "https://www.linkedin.com/in/sdobrin"]}
 ORG = {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Qantm AI", "alternateName": "QANTM AI",
        "legalName": "Qantm AI, LLC", "url": SITE + "/", "logo": f"{SITE}/favicon.png",
@@ -49,8 +49,8 @@ ORG = {"@type": "Organization", "@id": f"{SITE}/#organization", "name": "Qantm A
        "address": {"@type": "PostalAddress", "streetAddress": "5900 Balcones Dr Ste 100", "addressLocality": "Austin",
                    "addressRegion": "TX", "postalCode": "78731", "addressCountry": "US"},
        "contactPoint": {"@type": "ContactPoint", "email": EMAIL, "contactType": "sales", "availableLanguage": "English"},
-       "founder": {"@id": f"{SITE}/#seth-dobrin"},
-       "employee": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "name": "Tabitha Rudd", "jobTitle": "Co-Founder and Director of Operations"}],
+       "founder": [{"@id": f"{SITE}/#seth-dobrin"}, {"@id": f"{SITE}/#tabitha-rudd"}],
+       "employee": [{"@id": f"{SITE}/#seth-dobrin"}, {"@type": "Person", "@id": f"{SITE}/#tabitha-rudd", "name": "Tabitha Rudd", "jobTitle": "Co-Founder and Director of Operations"}],
        "brand": {"@type": "Brand", "name": "0penRX", "url": "https://0penrx.org"},
        "knowsAbout": ["AI strategy", "AI governance", "AI readiness", "AI safety", "World models", "AI implementation"],
        "areaServed": "Worldwide",
@@ -207,7 +207,7 @@ ROOM_OUT = ('<dl class="rows"><div><dt>In 60 minutes</dt><dd class="good" id="te
             '<div><dt>90°F limit</dt><dd class="good" id="time">Stays under it</dd></div></dl>')
 ROOM_NOTE = '<p class="small">An illustration. It runs 1 real heat equation on a made-up room.</p>'
 
-RELATION = (f'<p>Dr.&nbsp;Dobrin founded Qantm AI and leads it. He is also CEO and co-founder of <a href="{HEV}">hevelius</a>, '
+RELATION = (f'<p>Dr.&nbsp;Dobrin co-founded Qantm AI and leads it. He is also CEO and co-founder of <a href="{HEV}">hevelius</a>, '
             'formerly ARYA Labs, the separate company that develops {what}. Qantm AI is the advisory firm.</p>')
 
 # The 6 offerings. Names are TAB's; what each covers starts from the scope already published in llms.txt.
@@ -451,7 +451,7 @@ world = inner(
 
 # ---------- About ----------
 TEAM = [
-    ("team-seth", "Dr. Seth Dobrin", "Founder and CEO. IBM’s first Global Chief AI Officer, with more than 15 years in AI and business. Also CEO and co-founder of hevelius."),
+    ("team-seth", "Dr. Seth Dobrin", "Co-Founder and CEO. IBM’s first Global Chief AI Officer, with more than 15 years in AI and business. Also CEO and co-founder of hevelius."),
     ("team-rudd", "Tabitha Rudd", "Co-Founder &amp; Director of Operations. Business operations, marketing, sales operations, and partnerships."),
     ("team-gigi", "Gigi Frenchie", "CSO. Cookie breach and toy phishing expert. Specializes in package delivery safety protocols and team crisis management."),
     ("team-dot", "Dot LeBot", "MDL. Helps with development, implementation, and management."),
@@ -475,7 +475,7 @@ sites = "".join(
     f'<h4>{t}</h4><ul class="sites">' + "".join(f'<li><a href="{u}">{n}</a><span>{d}</span></li>' for u, n, d in ls) + "</ul>"
     for t, ls in SITES)
 about = inner(
-    step(3, "About Qantm AI", f'''<p>Qantm AI is an AI advisory firm. Dr.&nbsp;Seth Dobrin founded it in 2022, after serving as IBM’s first Global Chief AI Officer. We help businesses of every size, and governments, get AI into daily use and keep it accountable.</p>
+    step(3, "About Qantm AI", f'''<p>Qantm AI is an AI advisory firm. Dr.&nbsp;Seth Dobrin co-founded it in 2022, after serving as IBM’s first Global Chief AI Officer. We help businesses of every size, and governments, get AI into daily use and keep it accountable.</p>
 <div class="acts"><a class="btn line" href="{SETH}" aria-label="More Information about Dr. Dobrin">More Information</a></div>'''),
     sec("The team", '<ul class="rows team">' + "".join(
         f'<li><img src="./assets/img/{i}.jpg" alt="Portrait of {n}" width="150" height="150" loading="lazy"><div><h3>{n}</h3><p>{d}</p>{sites if i == "team-rudd" else ""}</div></li>' for i, n, d in TEAM) + "</ul>"),
@@ -594,9 +594,9 @@ pages = {
     "case-studies.html": ("/case-studies", "AI Case Studies: Companies and Governments | Qantm AI",
                           f"{CASES_N} public AI deployments by companies and governments, with the results they report. Every case study links to its primary source.", cases, "CollectionPage", CASES_LD),
     "media.html": ("/media", "Dr. Seth Dobrin: Books, Talks, and Media | Qantm AI",
-                   "Books, talks, podcasts, TV interviews, articles, and research by Dr. Seth Dobrin, founder of Qantm AI, with a link to each one.", media, "CollectionPage"),
+                   "Books, talks, podcasts, TV interviews, articles, and research by Dr. Seth Dobrin, co-founder of Qantm AI, with a link to each one.", media, "CollectionPage"),
     "about.html": ("/about", "About Qantm AI | Dr. Seth Dobrin and Team",
-                   "Qantm AI is an AI advisory firm founded in 2022 by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Meet the team and see how we work.", about, "AboutPage"),
+                   "Qantm AI is an AI advisory firm founded in 2022 and led by Dr. Seth Dobrin, IBM’s first Global Chief AI Officer. Meet the team and see how we work.", about, "AboutPage"),
     "contact.html": ("/contact", "Contact Qantm AI | Book a 30-Minute Call",
                      "Book a 30-minute AI readiness call with Qantm AI, or email info@qantm.ai. Monday to Friday, 9:00 AM to 5:00 PM Central.", contact, "ContactPage"),
     "404.html": ("/404", "Page Not Found | Qantm AI", "That page isn’t on qantm.ai. Use the menu to find what you need.", not_found, "WebPage", None, True),
