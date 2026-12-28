@@ -198,33 +198,69 @@ ROOM_NOTE = '<p class="small">An illustration. It runs 1 real heat equation on a
 RELATION = (f'<p>Dr.&nbsp;Dobrin founded Qantm AI and leads it. He is also CEO and co-founder of <a href="{HEV}">hevelius</a>, '
             'formerly ARYA Labs, the separate company that develops {what}. Qantm AI is the advisory firm.</p>')
 
-# The 6 offerings. Names are TAB's; what each covers comes from the scope already published in llms.txt.
+# The 6 offerings. Names are TAB's; what each covers starts from the scope already published in llms.txt.
+# id, name, what it is, start here if, what it covers, icon (48 x 48, drawn in lines)
 OFFERINGS = [
-    ("AI iQ™ Readiness Assessment", "Where you stand today: your data, your technology, your people, and the use cases worth doing first."),
-    ("AI iQ™ Strategy Development", "A plan with a sequence and a business case, including an implementation roadmap and return on investment."),
-    ("AI iQ™ Governance &amp; Ethics Alignment", "Who can approve an AI system, what it’s allowed to do, and how you show that to a board or a regulator."),
-    ("AI iQ™ Executive Education", "Workshops for leaders who have to make AI decisions, and technical training for the teams that carry them out."),
-    ("AI iQ™ GenAI Capability Tuning", "Getting generative AI you already have to do a specific job well."),
-    ("AI iQ™ GenAI/ML Implementation", "Vendor selection, integration planning, technical architecture, and change management."),
+    ("readiness", "Readiness Assessment", "Where you stand today, and which AI projects are worth doing first.",
+     "You have plenty of ideas and no order to do them in.",
+     ["Your data", "Your technology stack", "Your people and skills", "The use cases worth doing first"],
+     '<path d="M6 34a18 18 0 0 1 36 0M24 34l9-12M6 40h36M24 10v4M9 19l3 3M39 19l-3 3"/><circle cx="24" cy="34" r="3"/>'),
+    ("strategy", "Strategy Development", "A plan with a sequence and a business case your board can follow.",
+     "You know what you want from AI and need a plan to fund.",
+     ["What to do first, second, and third", "Implementation roadmap", "Return on investment"],
+     '<circle cx="9" cy="38" r="4"/><circle cx="24" cy="24" r="4"/><circle cx="39" cy="10" r="4"/><path d="M12 35l9-8M27 21l9-8M20 40h20M35 24h7"/>'),
+    ("governance", "Governance &amp; Ethics Alignment", "Who can approve an AI system, what it’s allowed to do, and how you prove it.",
+     "The board is asking who controls your AI.",
+     ["Who approves what", "Limits on what each system can do", "Data privacy", "Answers for boards and regulators"],
+     '<path d="M24 5l16 6v12c0 10-7 17-16 20C15 40 8 33 8 23V11zM17 24l5 5 10-11"/>'),
+    ("education", "Executive Education", "Workshops for the leaders who decide, and training for the teams who build.",
+     "Your leaders don’t agree on what AI can do.",
+     ["Executive workshops", "Technical training for teams"],
+     '<circle cx="24" cy="13" r="6"/><circle cx="9" cy="20" r="4"/><circle cx="39" cy="20" r="4"/><path d="M12 41v-6a12 12 0 0 1 24 0v6zM4 36v-3a6 6 0 0 1 6-5M44 36v-3a6 6 0 0 0-6-5"/>'),
+    ("tuning", "GenAI Capability Tuning", "Getting the generative AI you already have to do a specific job well.",
+     "You bought generative AI and few people use it.",
+     ["The job it has to do", "Tuning it for that job", "Checking that it does the job well"],
+     '<path d="M10 6v16M10 30v12M24 6v6M24 20v22M38 6v20M38 34v8"/><circle cx="10" cy="26" r="4"/><circle cx="24" cy="16" r="4"/><circle cx="38" cy="30" r="4"/>'),
+    ("implementation", "GenAI/ML Implementation", "Taking AI into production, from picking the vendor to getting people to use it.",
+     "You have pilots that never reached production.",
+     ["Vendor selection", "Integration planning", "Technical architecture", "Change management"],
+     '<path d="M24 5l18 9-18 9-18-9zM6 24l18 9 18-9M6 34l18 9 18-9"/>'),
 ]
-CLIENTS = [
-    ("Government", "National and public-sector bodies in the Middle East"),
-    ("Telecommunications", "Carriers and network operators"),
-    ("Biotech and life sciences", "Biotech and life sciences organizations"),
-    ("Software and technology", "Software and technology companies"),
-    ("Banking and financial services", "Banks and financial institutions"),
-    ("Global nonprofits", "Nonprofits and NGOs worldwide"),
-]
+
+
+def icon(d):
+    return f'<svg class="icon" viewBox="0 0 48 48" aria-hidden="true">{d}</svg>'
+
+
+def cards():
+    return '<ul class="cards">' + "".join(
+        f'<li class="card">{icon(d)}<h3><a href="./services#{i}"><span>AI iQ™</span> {n}</a></h3><p>{what}</p>'
+        f'<p class="if"><span>Start here if</span> {when}</p></li>' for i, n, what, when, _, d in OFFERINGS) + "</ul>"
+
+
+def offers():
+    return '<ul class="offers">' + "".join(
+        f'<li class="card" id="{i}"><div>{icon(d)}<h3><span>AI iQ™</span> {n}</h3><p>{what}</p></div>'
+        f'<div><h4>What it covers</h4><ul class="ticks">{"".join(f"<li>{x}</li>" for x in covers)}</ul>'
+        f'<p class="if"><span>Start here if</span> {when}</p></div></li>' for i, n, what, when, covers, d in OFFERINGS) + "</ul>"
+
+
+def wide(h, lead, body, sid):
+    return (f'<section class="sec wide" id="{sid}"><div class="wrap"><div class="head"><h2>{h}</h2><p class="say">{lead}</p></div>\n'
+            f'{body}</div></section>')
+
+
+CLIENTS = ["Government", "Telecommunications", "Biotech and life sciences", "Software and technology",
+           "Banking and financial services", "Global nonprofits"]
 
 
 # ---------- Home ----------
 home = f"""<div class="story">
 {step(3, "Turn AI ambition into governed, <span class=\"nb\">in-production</span> results.", f'''<p class="say">Qantm AI helps companies and governments move AI from pilot to production, with controls that keep it accountable. Led by Dr.&nbsp;Seth Dobrin, IBM’s first Global Chief AI Officer.</p>
 <div class="acts">{BOOK}{more("./services", "our services")}</div>''')}
-{step(4, "Built for organizations that answer to someone.", '''<p class="say">Our clients include governments, telecom carriers, banks, and life sciences organizations. Their AI has to hold up in front of a board, a regulator, and the public.</p>''', "h2")}
 </div>
 <div class="after">
-{sec("6 ways we help.", rows(OFFERINGS) + f'<div class="acts">{more("./services", "our services")}</div>', sid="offerings")}
+{wide("6 ways we help.", "AI projects stall between the demo and daily use. Each AI iQ™ service fixes 1 part of that. Governance runs through all 6.", cards(), "offerings")}
 <section class="sec live" id="safety"><div class="wrap">
 <div><h2>Put the control outside the AI.</h2>
 <p class="say">AI agents can move money, change records, and run code. A safety kernel is a separate program that has to approve each consequential action before it happens. The AI can’t edit it or skip it.</p>
@@ -240,7 +276,13 @@ home = f"""<div class="story">
 {ROOM_NOTE}</div>
 {ROOM}
 </div></section>
-{sec("Who we work with.", rows(CLIENTS), '<p class="say">Most of our engagements are confidential. Clients ask us not to publish their names, and we honor that.</p>', "our-work")}
+</div>
+<div class="story" id="our-work">
+{step(4, "Built for organizations that answer to someone.", f'''<p class="say">Their AI has to hold up in front of a board, a regulator, and the public.</p>
+<ul class="names">{"".join(f"<li>{c}</li>" for c in CLIENTS)}</ul>
+<p class="small">Most of our engagements are confidential. Clients ask us not to publish their names, and we honor that.</p>''', "h2")}
+</div>
+<div class="after">
 <section class="sec" id="founder"><div class="wrap">
 <div><h2>Led by the person who wrote the book.</h2>
 <p class="say">Dr.&nbsp;Dobrin was IBM’s first Global Chief AI Officer and wrote the AI iQ books. He is also CEO and co-founder of hevelius, which builds world models.</p>
@@ -261,14 +303,7 @@ home = f"""<div class="story">
 services = inner(
     step(3, "AI advisory services", f'''<p>Most AI projects stall somewhere between the demo and daily use. The AI iQ™ approach covers that whole distance: readiness, strategy, governance, training, and implementation.</p>
 <div class="acts">{BOOK}{CONTACT}</div>'''),
-    sec("What we do", rows(OFFERINGS)),
-    sec("Which one to start with", table(["If this is you", "Start with"], [
-        ["We have ideas and no order to do them in", "Readiness Assessment"],
-        ["We have pilots that never reached production", "Readiness Assessment, then Implementation"],
-        ["The board is asking who controls our AI", "Governance &amp; Ethics Alignment"],
-        ["Our leaders don’t agree on what AI can do", "Executive Education"],
-        ["We bought generative AI and few people use it", "GenAI Capability Tuning"],
-    ])),
+    wide("6 ways we help", "Start with the one that sounds like your problem.", offers(), "offerings"),
     sec("2 subjects to know now", rows([
         ('<a href="./safety-kernel">Safety kernel</a>', "How to keep an AI agent from taking an action nobody approved."),
         ('<a href="./world-models">World models</a>', "AI that predicts what a physical system will do, so you can test a change first."),

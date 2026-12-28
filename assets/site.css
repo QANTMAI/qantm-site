@@ -36,21 +36,32 @@
   --fs-heading: clamp(32px, 3.4vw, 48px);              /* inside page section headings */
   --fs-item: clamp(20px, 1.75vw, 26px);                /* list items and small headings */
   --fs-body: clamp(18px, 1.45vw, 22px);
+  --fs-text: 18px;                                     /* text under a list item, and in cards */
   --fs-small: 16px;                                    /* notes, dates, tables, buttons, menu */
   --lh-tight: 1;
   --lh-item: 1.25;
   --lh-body: 1.5;
 
-  /* Space: steps of 8 */
+  /* Space: 1 scale, steps of 8 (the same steps IBM Carbon and Atlassian publish).
+     Rule: the closer 2 things are in meaning, the smaller the step between them.
+       inside a pair (title and its text)      s1   8
+       between lines of 1 list or table        s2  16
+       between paragraphs, rows, and cards     s3  24
+       inside a card, and text to its buttons  s4  32
+       heading block to its content            s5  48
+       between sections                        --section 80 to 128 */
   --s1: 8px;
   --s2: 16px;
   --s3: 24px;
-  --s4: 40px;
-  --s5: 64px;
+  --s4: 32px;
+  --s5: 48px;
+  --s6: 64px;
   --under-heading: var(--s3);   /* heading to text, and text to text */
   --under-text: var(--s4);      /* text to buttons, lists, and tables */
-  --row: var(--s2);             /* above and below each list or table row */
-  --section: clamp(96px, min(11vw, 17vh), 176px);
+  --row: var(--s3);             /* above and below each list row */
+  --cell: var(--s2);            /* above and below each table row */
+  --card: var(--s4);            /* inside a card, all 4 sides */
+  --section: clamp(80px, 9vw, 128px);
 
   /* Containers */
   --page: 1440px;
@@ -272,9 +283,9 @@ table {
   font-size: var(--fs-small);
   font-variant-numeric: tabular-nums;
 }
-caption { padding-bottom: var(--row); color: var(--soft); text-align: left; }
+caption { padding-bottom: var(--cell); color: var(--soft); text-align: left; }
 th, td {
-  padding: var(--row) var(--s3) var(--row) 0;
+  padding: var(--cell) var(--s3) var(--cell) 0;
   border-top: 1px solid var(--line);
   color: var(--soft);
   font-weight: 400;
@@ -432,7 +443,7 @@ footer { position: relative; z-index: 2; } /* no solid ground: a solid one makes
   height: auto;
   min-height: 100vh;
   min-height: 100svh;
-  padding-block: 112px var(--s5);
+  padding-block: 112px var(--s6);
 }
 .page .step h1 { white-space: normal; }
 .page .step p { max-width: var(--measure); margin-top: var(--under-heading); color: var(--soft); }
@@ -445,10 +456,12 @@ footer { position: relative; z-index: 2; } /* no solid ground: a solid one makes
 .text > * + :is(.rows, table, .acts, .tabs, pre, canvas, .photo, h3) { margin-top: var(--under-text); }
 .text > :first-child { margin-top: 0; }
 .text > p { max-width: var(--measure); color: var(--soft); }
+.text > p + p, .page .step p + p { margin-top: 1.5em; }
 .text h3 + p { margin-top: var(--s1); }
 .text .rows > * { display: block; }
 .text .rows > * > * + * { margin-top: var(--s1); }
-.text .rows p { max-width: 72ch; white-space: normal; }
+.text .rows p { max-width: 64ch; white-space: normal; font-size: var(--fs-text); }
+dl.rows, .text .dates { --row: var(--s2); }
 .text .rows li { color: var(--soft); }
 .text .rows h3 { margin: 0; color: var(--text); }
 .text dl.rows > *, .text .dates > * { display: grid; }
@@ -478,10 +491,10 @@ footer { position: relative; z-index: 2; } /* no solid ground: a solid one makes
 
   .step .wrap { align-items: end; padding-bottom: 7vh; }
   .step h1 { white-space: normal; }
-  .sec > .wrap { gap: var(--s4); }
-  .page .sec > .wrap { gap: var(--under-text); }
+  .sec > .wrap { gap: var(--under-text); }
 
   .page .step .wrap { padding-block: 84px 7vh; }
+  :root { --card: var(--s3); }
   .page .story .wrap { padding-top: 48vh; }
   .page [data-n="1"] .wrap, .page [data-n="4"] .wrap { padding-top: 57vh; }
   .front #guard { order: -1; height: 32vh; }
@@ -526,6 +539,72 @@ footer { position: relative; z-index: 2; } /* no solid ground: a solid one makes
 }
 
 /* ---------- 7 Qantm AI only ---------- */
+/* Full-width sections: heading and lead share the 2 columns, content runs the whole width */
+.sec.wide > .wrap { grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+.head { display: grid; grid-template-columns: var(--columns); gap: var(--s3) var(--gap); align-items: start; }
+.head .say { margin: 0; }
+section, .offers > li { scroll-margin-top: 96px; }
+
+/* A full-screen opening already has air under it */
+.story + .after > .sec:first-child { padding-top: var(--s6); }
+
+/* Cards: 24 between, 32 inside, 24 icon to title, 8 title to text */
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.offers { display: grid; gap: var(--s3); }
+.card {
+  position: relative;
+  padding: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #071224b3;
+  transition: border-color .2s, background .2s;
+}
+.cards .card { display: flex; flex-direction: column; }
+.cards .card:hover { border-color: var(--accent); background: var(--panel); }
+.cards .card:focus-within { border-color: var(--accent); }
+.card h3 a { color: var(--text); text-decoration: none; }
+.card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius); }
+.card h3 span { display: block; margin-bottom: 4px; color: var(--accent); font-size: var(--fs-small); letter-spacing: 0; }
+.card p { margin-top: var(--s1); color: var(--soft); font-size: var(--fs-text); }
+.card .if { margin-top: var(--s3); color: var(--text); }
+.cards .if { margin-top: auto; padding-top: var(--s3); }
+.card .if span { display: block; color: var(--soft); font-size: var(--fs-small); }
+.icon {
+  display: block;
+  width: 48px;
+  height: 48px;
+  margin-bottom: var(--s3);
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 8px #82bbff80);
+}
+.offers .card { display: grid; grid-template-columns: var(--columns); gap: var(--s4) var(--gap); }
+.offers h4 { margin: 0; color: var(--soft); font-size: var(--fs-small); font-weight: 400; }
+.ticks { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s1) var(--s3); margin-top: var(--s1); font-size: var(--fs-text); }
+
+/* Client types */
+.names { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2) var(--s3); margin-top: var(--under-text); font-size: var(--fs-text); font-weight: 500; }
+.names li { padding-top: var(--s2); border-top: 1px solid var(--line); }
+.names + .small { margin-top: var(--under-text); }
+
+/* A long list keeps its heading in view, so the left column never sits empty */
+@media (min-width: 821px) and (min-aspect-ratio: 21/20) {
+  .sec:not(.live, .wide, .contact) > .wrap > div:first-child:not(:only-child) { position: sticky; top: 112px; }
+}
+.home .sec:last-of-type, .page .sec:last-of-type { overflow: clip; }
+.home #offerings, .home #world { padding-bottom: 0; overflow: visible; }
+
+@media (max-width: 1100px) { .cards { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 820px), (max-aspect-ratio: 21/20) {
+  .head { gap: var(--under-heading); }
+  .sec.wide > .wrap { gap: var(--s4); }
+  .home #our-work .wrap { height: auto; padding-block: 57vh 0; }
+}
+@media (max-width: 640px) { .cards, .ticks { grid-template-columns: 1fr; } .cards { gap: var(--s2); } .offers { gap: var(--s2); } }
+
 /* Logo, top left */
 .logo {
   position: absolute;
@@ -553,6 +632,7 @@ footer { position: relative; z-index: 2; } /* no solid ground: a solid one makes
 :is(.live, .text) .tabs + .rows { margin-top: 0; }
 :is(.live, .text) .tabs + .rows > :first-child { border-top: 0; }
 .home .sec:last-of-type { padding-bottom: var(--section); }
+.home #offerings.sec, .home #world.sec { padding-bottom: 0; }
 .zero { font-family: ui-monospace, Menlo, Consolas, monospace; font-feature-settings: "zero"; }
 
 /* Self check */
